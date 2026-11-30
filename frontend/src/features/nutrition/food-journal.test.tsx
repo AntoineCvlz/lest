@@ -281,7 +281,13 @@ describe("FoodJournal", () => {
     await user.type(quantity, "250");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => {
-      expect(body).toEqual({ date: TODAY, meal: "lunch", food_id: RICE.id, grams: 250 });
+      // Corps reçu dans le message : un échec intermittent en CI ne montrait pas le champ fautif.
+      expect(body, JSON.stringify(body)).toEqual({
+        date: TODAY,
+        meal: "lunch",
+        food_id: RICE.id,
+        grams: 250,
+      });
     });
 
     await user.click(await screen.findByRole("button", { name: /^Modifier Riz témoin, cuit/ }));
