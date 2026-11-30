@@ -7,7 +7,8 @@ import type { Schemas } from "@/shared/api/client";
 import { server } from "@/shared/test/msw-server";
 import { renderWithQuery } from "@/shared/test/render";
 
-import { ExerciseCard, parseDuration } from "./exercise-card";
+import { ExerciseCard } from "./exercise-card";
+import { parseDuration } from "./set-columns";
 import type { RestTimer } from "./use-rest-timer";
 import { useWorkout } from "./use-workout";
 

@@ -4,19 +4,19 @@ import { useRouter } from "next/navigation";
 import { useState, type SyntheticEvent } from "react";
 
 import { TextLink } from "@/features/auth/text-link";
+import { useProfile } from "@/features/profile/use-profile";
 import type { Schemas } from "@/shared/api/client";
 import { useHydrated } from "@/shared/lib/use-hydrated";
 import { Button } from "@/shared/ui/button";
-import { Stepper } from "@/shared/ui/stepper";
 import { TextField } from "@/shared/ui/text-field";
 
 import { ExerciseImage } from "./exercise-image";
 import { ExerciseLibrary } from "./exercise-library";
+import { PlannedSetsEditor, plannedSummary } from "./planned-sets-editor";
 import { PROGRAM_NOT_SAVED, PROGRAMS_UNAVAILABLE } from "./program-list";
 import {
   nextPosition,
   useDeleteDay,
-  useDeletePlannedExercise,
   useDeleteProgram,
   useProgram,
   useSaveDay,
@@ -25,13 +25,10 @@ import {
 } from "./use-programs";
 
 type Day = Schemas["ProgramDayDetailOut"];
-type Planned = Schemas["ProgramExerciseDetailOut"];
 
 export const PROGRAM_NOT_FOUND = "Programme introuvable.";
-// Cible proposée à l'ajout d'un exercice, modifiable ensuite.
+// Séries prévues à l'ajout d'un exercice (3 × 10), modifiables ensuite une par une.
 const DEFAULT_TARGET = { sets: 3, reps: 10 } as const;
-const MAX_TARGET_SETS = 20;
-const MAX_TARGET_REPS = 100;
 
 function Alert({ children }: { children: string }) {
   return (
@@ -89,78 +86,11 @@ function NameForm({
   );
 }
 
-function TargetEditor({ planned, onDone }: { planned: Planned; onDone: () => void }) {
-  const save = useSavePlannedExercise();
-  const remove = useDeletePlannedExercise();
-  // Routine sans répétitions prévues (ADR 0017) : la cible repart de 3 × 10.
-  const [sets, setSets] = useState(planned.target_sets ?? DEFAULT_TARGET.sets);
-  const [reps, setReps] = useState(planned.target_reps ?? DEFAULT_TARGET.reps);
-
-  return (
-    <div className="flex flex-col gap-4 py-3">
-      <Stepper
-        label="Séries"
-        value={sets}
-        onChange={setSets}
-        step={1}
-        min={1}
-        max={MAX_TARGET_SETS}
-        stepUnit="série"
-        size="md"
-      />
-      <Stepper
-        label="Répétitions"
-        value={reps}
-        onChange={setReps}
-        step={1}
-        min={1}
-        max={MAX_TARGET_REPS}
-        stepUnit="répétition"
-        size="md"
-      />
-      <div role="alert" className="empty:hidden">
-        {(save.isError || remove.isError) && <Alert>{PROGRAM_NOT_SAVED}</Alert>}
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <Button
-          disabled={save.isPending}
-          onClick={() => {
-            save.mutate(
-              {
-                id: planned.id,
-                dayId: planned.day_id,
-                exerciseId: planned.exercise_id,
-                position: planned.position,
-                targetSets: sets,
-                targetReps: reps,
-              },
-              { onSuccess: onDone },
-            );
-          }}
-        >
-          Enregistrer la cible
-        </Button>
-        <Button variant="ghost" onClick={onDone}>
-          Annuler
-        </Button>
-        <Button
-          variant="danger"
-          disabled={remove.isPending}
-          onClick={() => {
-            remove.mutate(planned.id, { onSuccess: onDone });
-          }}
-        >
-          Retirer l’exercice
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function DayEditor({ day }: { day: Day }) {
   const add = useSavePlannedExercise();
   const rename = useSaveDay();
   const remove = useDeleteDay();
+  const system = useProfile().data?.unit_system ?? "metric";
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -215,12 +145,12 @@ function DayEditor({ day }: { day: Day }) {
                     {planned.exercise_name}
                   </span>
                   <span className="text-ink-muted text-sm [font-variant-numeric:tabular-nums]">
-                    {`${String(planned.target_sets)} × ${String(planned.target_reps)}`}
+                    {plannedSummary(planned.sets)}
                   </span>
                 </span>
                 <Button
                   variant="ghost"
-                  aria-label={`Modifier la cible de ${planned.exercise_name}`}
+                  aria-label={`Modifier les séries de ${planned.exercise_name}`}
                   onClick={() => {
                     setEditing(planned.id);
                   }}
@@ -229,8 +159,9 @@ function DayEditor({ day }: { day: Day }) {
                 </Button>
               </div>
               {editing === planned.id && (
-                <TargetEditor
+                <PlannedSetsEditor
                   planned={planned}
+                  system={system}
                   onDone={() => {
                     setEditing(null);
                   }}
@@ -330,7 +261,7 @@ function DayEditor({ day }: { day: Day }) {
   );
 }
 
-/** Édition d'un programme : nom, séances types, exercices et leur cible. */
+/** Édition d'un programme : nom, séances types, exercices et leurs séries prévues. */
 export function ProgramEditor({ id }: { id: string }) {
   const { program, ...programs } = useProgram(id);
   const rename = useSaveProgram();

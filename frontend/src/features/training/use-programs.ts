@@ -105,8 +105,12 @@ export interface PlannedExercise {
   dayId: string;
   exerciseId: string;
   position: number;
-  targetSets: number;
-  targetReps: number;
+  /** Raccourci « N × R » à l'ajout seulement (séries prévues par défaut). */
+  targetSets?: number;
+  targetReps?: number;
+  /** Absents : gardés ; `null` : effacés (ADR 0017). */
+  restSeconds?: number | null;
+  note?: string | null;
 }
 
 export function useSavePlannedExercise() {
@@ -118,8 +122,10 @@ export function useSavePlannedExercise() {
           day_id: planned.dayId,
           exercise_id: planned.exerciseId,
           position: planned.position,
-          target_sets: planned.targetSets,
-          target_reps: planned.targetReps,
+          ...(planned.targetSets !== undefined && { target_sets: planned.targetSets }),
+          ...(planned.targetReps !== undefined && { target_reps: planned.targetReps }),
+          ...(planned.restSeconds !== undefined && { rest_seconds: planned.restSeconds }),
+          ...(planned.note !== undefined && { note: planned.note }),
         },
       }),
     ),
@@ -132,6 +138,46 @@ export function useDeletePlannedExercise() {
       fetchClient.DELETE("/api/v1/program-exercises/{program_exercise_id}/", {
         params: { path: { program_exercise_id: id } },
       }),
+    ),
+  );
+}
+
+export interface PlannedSet {
+  id?: string;
+  plannedExerciseId: string;
+  position: number;
+  setType: Schemas["ProgramSetOut"]["set_type"];
+  /** Colonnes du type de l'exercice ; `null` : à trouver en séance. */
+  weightKg: number | null;
+  reps: number | null;
+  durationS: number | null;
+  distanceM: number | null;
+}
+
+/** Série prévue d'un exercice de routine : créée ou remplacée (`PUT` idempotent). */
+export function useSavePlannedSet() {
+  return useProgramWrite(({ id = newId(), ...planned }: PlannedSet) =>
+    expect(
+      fetchClient.PUT("/api/v1/program-sets/{set_id}/", {
+        params: { path: { set_id: id } },
+        body: {
+          program_exercise_id: planned.plannedExerciseId,
+          position: planned.position,
+          set_type: planned.setType,
+          weight_kg: planned.weightKg === null ? null : planned.weightKg.toFixed(2),
+          reps: planned.reps,
+          duration_s: planned.durationS,
+          distance_m: planned.distanceM === null ? null : planned.distanceM.toFixed(1),
+        },
+      }),
+    ),
+  );
+}
+
+export function useDeletePlannedSet() {
+  return useProgramWrite((id: string) =>
+    expectDeleted(
+      fetchClient.DELETE("/api/v1/program-sets/{set_id}/", { params: { path: { set_id: id } } }),
     ),
   );
 }

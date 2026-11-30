@@ -5,6 +5,7 @@ import {
   kilogramsToDisplay,
   metresToDistance,
   type UnitSystem,
+  WEIGHT_UNITS,
 } from "@/shared/lib/units";
 
 export type ExerciseKind = Schemas["WorkoutExerciseDetailOut"]["exercise_kind"];
@@ -128,5 +129,27 @@ export function measuresToSet(
       !columns.includes("distance") || (distanceIsOptional(kind) && values.distance === 0)
         ? null
         : Math.round(metres * 10) / 10,
+  };
+}
+
+/** Durée saisie : « 45 » (minutes), « 2:30 », « 1:05:00 » ; `null` si illisible. */
+export function parseDuration(text: string): number | null {
+  const parts = text.trim().split(":");
+  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) return null;
+  const numbers = parts.map(Number);
+  const [first = 0] = numbers;
+  if (numbers.length === 1) return first * 60;
+  if (numbers.slice(1).some((value) => value >= 60)) return null;
+  return numbers.reduce((total, value) => total * 60 + value, 0);
+}
+
+/** En-têtes de colonnes : unité d'affichage, nom de la charge quand ce n'est pas une charge. */
+export function columnHeaders(kind: ExerciseKind, system: UnitSystem): Record<Column, string> {
+  const weight = WEIGHT_LABELS[kind] === "Charge" ? "" : `${WEIGHT_LABELS[kind]} `;
+  return {
+    weight: `${weight}${WEIGHT_UNITS[system].symbol}`.trim(),
+    reps: "Reps",
+    duration: "Durée",
+    distance: distanceUnit(kind, system).symbol,
   };
 }

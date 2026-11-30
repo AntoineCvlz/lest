@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import type { Schemas } from "@/shared/api/client";
 import { formatNumber, parseDecimal } from "@/shared/lib/number";
-import { type UnitSystem, WEIGHT_UNITS } from "@/shared/lib/units";
+import { type UnitSystem } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
 import { ChoiceGroup } from "@/shared/ui/choice-group";
 
@@ -15,12 +15,12 @@ import {
   type Column,
   COLUMNS,
   distanceIsOptional,
-  distanceUnit,
   type ExerciseKind,
   type Measures,
   measuresOf,
   measuresToSet,
-  WEIGHT_LABELS,
+  columnHeaders,
+  parseDuration,
 } from "./set-columns";
 import { initialMeasures, plannedMeasures } from "./set-defaults";
 import type { RestTimer } from "./use-rest-timer";
@@ -51,17 +51,6 @@ const MAX_WEIGHT_KG = 1000;
 const MAX_DURATION_S = 24 * 3600;
 
 type Texts = Record<Column, string>;
-
-/** Durée saisie : « 45 » (minutes), « 2:30 », « 1:05:00 » ; `null` si illisible. */
-export function parseDuration(text: string): number | null {
-  const parts = text.trim().split(":");
-  if (parts.length > 3 || parts.some((part) => !/^\d+$/.test(part))) return null;
-  const numbers = parts.map(Number);
-  const [first = 0] = numbers;
-  if (numbers.length === 1) return first * 60;
-  if (numbers.slice(1).some((value) => value >= 60)) return null;
-  return numbers.reduce((total, value) => total * 60 + value, 0);
-}
 
 function durationInput(minutes: number, seconds: number): string {
   return `${String(minutes)}:${String(seconds).padStart(2, "0")}`;
@@ -102,16 +91,6 @@ function readTexts(texts: Texts, kind: ExerciseKind): { values: Measures } | { i
       seconds: duration % 60,
       distance,
     },
-  };
-}
-
-function headers(kind: ExerciseKind, system: UnitSystem): Record<Column, string> {
-  const weight = WEIGHT_LABELS[kind] === "Charge" ? "" : `${WEIGHT_LABELS[kind]} `;
-  return {
-    weight: `${weight}${WEIGHT_UNITS[system].symbol}`.trim(),
-    reps: "Reps",
-    duration: "Durée",
-    distance: distanceUnit(kind, system).symbol,
   };
 }
 
@@ -157,7 +136,7 @@ function SetRow({
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const columns = COLUMNS[kind];
-  const label = headers(kind, system);
+  const label = columnHeaders(kind, system);
   const mark = setType === "normal" ? String(number) : TYPE_MARKS[setType];
 
   function submit(nextType = setType, nextRpe = rpe) {
@@ -319,7 +298,7 @@ export function ExerciseCard({
   const last = lastSets.data ?? [];
   const suggestion = lastSets.isPending ? null : initialMeasures(item, last, system);
   const headingId = useId();
-  const label = headers(kind, system);
+  const label = columnHeaders(kind, system);
   const columns = COLUMNS[kind];
   const offline = () => !onlineManager.isOnline();
 

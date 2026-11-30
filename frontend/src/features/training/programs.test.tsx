@@ -17,6 +17,13 @@ const PLANNED_ID = "3b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
 const BENCH = "8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a01";
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+const SET_IDS = [
+  "4a9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "4b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "4c9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+  "4d9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+] as const;
+
 const planned = {
   id: PLANNED_ID,
   day_id: DAY_ID,
@@ -27,7 +34,18 @@ const planned = {
   rest_seconds: null,
   superset: null,
   note: null,
-  sets: [],
+  // Quatre séries prévues de 8, charge à trouver.
+  sets: SET_IDS.map((id, position) => ({
+    id,
+    program_exercise_id: PLANNED_ID,
+    position,
+    set_type: "normal" as const,
+    weight_kg: null,
+    reps: 8,
+    duration_s: null,
+    distance_m: null,
+  })),
+  exercise_kind: "weight_reps" as const,
   exercise_name: "Barbell Bench Press",
   exercise_name_language: "en",
   exercise_category: "chest",
@@ -129,43 +147,104 @@ describe("ProgramList", () => {
 });
 
 describe("ProgramEditor", () => {
-  it("montre les séances types, leurs exercices et leur cible", async () => {
+  it("montre les séances types, leurs exercices et leurs séries prévues", async () => {
     programs([ppl]);
     renderWithQuery(<ProgramEditor id={PROGRAM_ID} />);
 
     expect(await screen.findByRole("heading", { level: 1, name: "PPL" })).toBeVisible();
     const day = screen.getByRole("region", { name: "Poussée" });
-    expect(within(day).getByRole("listitem")).toHaveTextContent("Barbell Bench Press4 × 8");
+    expect(within(day).getByRole("listitem")).toHaveTextContent("Barbell Bench Press4 séries");
   });
 
-  it("modifie la cible d'un exercice", async () => {
+  it("modifie les séries prévues une par une, puis le repos et la note", async () => {
     programs([ppl]);
     const writes = captureWrites();
     const user = userEvent.setup();
     renderWithQuery(<ProgramEditor id={PROGRAM_ID} />);
 
     await user.click(
-      await screen.findByRole("button", { name: "Modifier la cible de Barbell Bench Press" }),
+      await screen.findByRole("button", { name: "Modifier les séries de Barbell Bench Press" }),
     );
-    await user.click(screen.getByRole("button", { name: "+1 série" }));
-    await user.click(screen.getByRole("button", { name: "−1 répétition" }));
-    await user.click(screen.getByRole("button", { name: "Enregistrer la cible" }));
+    const table = screen.getByRole("table", { name: "Séries prévues : Barbell Bench Press" });
+    expect(within(table).getByRole("textbox", { name: "Reps, série 1" })).toHaveValue("8");
+    // Case vide : charge à trouver en séance.
+    const load = within(table).getByRole("textbox", { name: "kg, série 1" });
+    expect(load).toHaveValue("");
+    await user.type(load, "80");
+    await user.tab();
+    await user.selectOptions(
+      within(table).getByRole("combobox", { name: "Type de la série 2" }),
+      "warmup",
+    );
+    await user.click(within(table).getByRole("button", { name: "Retirer la série 4" }));
 
     await waitFor(() => {
       expect(writes).toEqual([
         {
           method: "PUT",
-          path: `program-exercises/${PLANNED_ID}`,
+          path: `program-sets/${SET_IDS[0]}`,
           body: {
-            day_id: DAY_ID,
-            exercise_id: BENCH,
+            program_exercise_id: PLANNED_ID,
             position: 0,
-            target_sets: 5,
-            target_reps: 7,
+            set_type: "normal",
+            weight_kg: "80.00",
+            reps: 8,
+            duration_s: null,
+            distance_m: null,
           },
+        },
+        {
+          method: "PUT",
+          path: `program-sets/${SET_IDS[1]}`,
+          body: expect.objectContaining({ set_type: "warmup", reps: 8 }) as object,
+        },
+        { method: "DELETE", path: `program-sets/${SET_IDS[3]}`, body: null },
+      ]);
+    });
+
+    await user.type(screen.getByRole("textbox", { name: /^Repos entre les séries/ }), "90");
+    await user.type(screen.getByRole("textbox", { name: /^Note de l’exercice/ }), "Banc cran 3");
+    await user.click(screen.getByRole("button", { name: "Enregistrer repos et note" }));
+    await waitFor(() => {
+      expect(writes.at(-1)).toEqual({
+        method: "PUT",
+        path: `program-exercises/${PLANNED_ID}`,
+        body: {
+          day_id: DAY_ID,
+          exercise_id: BENCH,
+          position: 0,
+          rest_seconds: 90,
+          note: "Banc cran 3",
+        },
+      });
+    });
+  });
+
+  it("ajoute une série qui reprend la dernière, et refuse un repos hors bornes", async () => {
+    programs([ppl]);
+    const writes = captureWrites();
+    const user = userEvent.setup();
+    renderWithQuery(<ProgramEditor id={PROGRAM_ID} />);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Modifier les séries de Barbell Bench Press" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Ajouter une série" }));
+    await waitFor(() => {
+      expect(writes).toEqual([
+        {
+          method: "PUT",
+          path: expect.stringMatching(/^program-sets\//) as string,
+          body: expect.objectContaining({ position: 4, set_type: "normal", reps: 8 }) as object,
         },
       ]);
     });
+    expect(writes[0]?.path.split("/")[1]).toMatch(UUID_V4);
+
+    await user.type(screen.getByRole("textbox", { name: /^Repos entre les séries/ }), "5");
+    await user.click(screen.getByRole("button", { name: "Enregistrer repos et note" }));
+    expect(await screen.findByText("Saisissez un repos entre 15 et 600 secondes.")).toBeVisible();
+    expect(writes).toHaveLength(1);
   });
 
   it("ajoute une séance type à la suite", async () => {

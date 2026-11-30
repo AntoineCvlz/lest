@@ -32,15 +32,22 @@ test("crée un programme, une séance type et règle la cible d'un exercice", as
   await expect(choice).toBeEnabled();
   await choice.click();
   const planned = day.getByRole("list", { name: "Poussée" });
-  await expect(planned.getByRole("listitem")).toContainText("3 × 10");
+  await expect(planned.getByRole("listitem")).toContainText("3 séries");
 
-  await day.getByRole("button", { name: "Modifier la cible de Barbell Bench Press" }).click();
-  await day.getByRole("button", { name: "+1 série" }).click();
-  await day.getByRole("button", { name: "−1 répétition" }).click();
-  await day.getByRole("button", { name: "−1 répétition" }).click();
+  // Séries prévues une par une : 8 répétitions, puis une quatrième qui reprend la dernière.
+  await day.getByRole("button", { name: "Modifier les séries de Barbell Bench Press" }).click();
+  const sets = day.getByRole("table", { name: "Séries prévues : Barbell Bench Press" });
+  for (const number of [1, 2, 3]) {
+    const reps = sets.getByRole("textbox", { name: `Reps, série ${String(number)}` });
+    await reps.fill("8");
+    await reps.blur();
+  }
+  await day.getByRole("button", { name: "Ajouter une série" }).click();
+  await expect(day.getByText("Série 4 ajoutée.")).toBeVisible();
+  await expect(sets.getByRole("textbox", { name: "Reps, série 4" })).toHaveValue("8");
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
-  await day.getByRole("button", { name: "Enregistrer la cible" }).click();
-  await expect(planned.getByRole("listitem")).toContainText("4 × 8");
+  await day.getByRole("button", { name: "Fermer" }).click();
+  await expect(planned.getByRole("listitem")).toContainText("4 séries");
 
   await page.getByRole("link", { name: "Tous les programmes" }).click();
   await expect(page.getByRole("list", { name: "Mes programmes" })).toContainText(
