@@ -30,8 +30,6 @@ from apps.training.models import (
     MAX_REPS,
     MAX_REST_SECONDS,
     MAX_SUPERSET,
-    MAX_TARGET_REPS,
-    MAX_TARGET_SETS,
     MAX_WEIGHT_KG,
     MIN_REST_SECONDS,
     Program,
@@ -69,8 +67,8 @@ class ProgramDayIn(Schema):
 
 class ProgramExerciseIn(Schema):
     """Exercice de routine. Repos, superset, note : absent, gardé ; `null`, effacé (comme les
-    exercices de séance). `target_sets` et `target_reps` ensemble : raccourci de l'écran
-    actuel, qui réécrit les séries prévues (transition, ADR 0017)."""
+    exercices de séance). Ses séries prévues passent par `/program-sets/` ; à la création, le
+    serveur en pose trois vides (ADR 0017)."""
 
     day_id: ClientId
     exercise_id: UUID
@@ -80,8 +78,6 @@ class ProgramExerciseIn(Schema):
     )
     superset: int | None = Field(default=None, strict=True, ge=1, le=MAX_SUPERSET)
     note: Note | None = None
-    target_sets: int | None = Field(default=None, strict=True, ge=1, le=MAX_TARGET_SETS)
-    target_reps: int | None = Field(default=None, strict=True, ge=1, le=MAX_TARGET_REPS)
 
     def details(self) -> dict[str, object]:
         fields = ("rest_seconds", "superset", "note")
@@ -89,11 +85,6 @@ class ProgramExerciseIn(Schema):
         if "note" in values:
             values["note"] = values["note"] or None
         return values
-
-    def targets(self) -> tuple[int, int] | None:
-        if self.target_sets is None or self.target_reps is None:
-            return None
-        return self.target_sets, self.target_reps
 
 
 class ProgramSetIn(Schema):
@@ -311,7 +302,6 @@ def write_program_exercise(
             exercise_id=payload.exercise_id,
             position=payload.position,
             details=payload.details(),
-            targets=payload.targets(),
         )
     except services.NotFoundError as error:
         raise Http404 from error

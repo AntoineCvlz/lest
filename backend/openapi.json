@@ -1747,7 +1747,7 @@
         "type": "object"
       },
       "ProgramExerciseIn": {
-        "description": "Exercice de routine. Repos, superset, note : absent, gardé ; `null`, effacé (comme les\nexercices de séance). `target_sets` et `target_reps` ensemble : raccourci de l'écran\nactuel, qui réécrit les séries prévues (transition, ADR 0017).",
+        "description": "Exercice de routine. Repos, superset, note : absent, gardé ; `null`, effacé (comme les\nexercices de séance). Ses séries prévues passent par `/program-sets/` ; à la création, le\nserveur en pose trois vides (ADR 0017).",
         "properties": {
           "day_id": {
             "format": "uuid4",
@@ -1802,32 +1802,6 @@
               }
             ],
             "title": "Superset"
-          },
-          "target_reps": {
-            "anyOf": [
-              {
-                "maximum": 100,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Reps"
-          },
-          "target_sets": {
-            "anyOf": [
-              {
-                "maximum": 20,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Sets"
           }
         },
         "required": [

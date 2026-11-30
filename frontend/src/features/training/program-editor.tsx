@@ -28,7 +28,6 @@ type Day = Schemas["ProgramDayDetailOut"];
 
 export const PROGRAM_NOT_FOUND = "Programme introuvable.";
 // Séries prévues à l'ajout d'un exercice (3 × 10), modifiables ensuite une par une.
-const DEFAULT_TARGET = { sets: 3, reps: 10 } as const;
 
 function Alert({ children }: { children: string }) {
   return (
@@ -195,8 +194,6 @@ function DayEditor({ day }: { day: Day }) {
                   dayId: day.id,
                   exerciseId: exercise.id,
                   position: nextPosition(day.exercises),
-                  targetSets: DEFAULT_TARGET.sets,
-                  targetReps: DEFAULT_TARGET.reps,
                 },
                 {
                   onSuccess: () => {

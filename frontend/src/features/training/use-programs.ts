@@ -105,9 +105,6 @@ export interface PlannedExercise {
   dayId: string;
   exerciseId: string;
   position: number;
-  /** Raccourci « N × R » à l'ajout seulement (séries prévues par défaut). */
-  targetSets?: number;
-  targetReps?: number;
   /** Absents : gardés ; `null` : effacés (ADR 0017). */
   restSeconds?: number | null;
   note?: string | null;
@@ -122,8 +119,6 @@ export function useSavePlannedExercise() {
           day_id: planned.dayId,
           exercise_id: planned.exerciseId,
           position: planned.position,
-          ...(planned.targetSets !== undefined && { target_sets: planned.targetSets }),
-          ...(planned.targetReps !== undefined && { target_reps: planned.targetReps }),
           ...(planned.restSeconds !== undefined && { rest_seconds: planned.restSeconds }),
           ...(planned.note !== undefined && { note: planned.note }),
         },

@@ -112,7 +112,11 @@ modèles gardent leur nom (pas de migration de renommage, routes inchangées).
 - `ProgramExercise.target_sets` / `target_reps` sont remplacés par des **séries prévues**
   (`ProgramSet` : position, `set_type`, charge, répétitions, durée, distance, toutes
   facultatives selon le type), plus `rest_seconds`, `superset` et `note`. Migration : N séries
-  `normal` de `target_reps` répétitions, sans charge.
+  `normal` de `target_reps` répétitions, sans charge. *Précisé à l'implémentation :* un
+  exercice ajouté à une routine reçoit côté serveur trois séries `normal` vides (« à trouver
+  en séance »), réglées ensuite une par une ; le raccourci transitoire `target_sets` ×
+  `target_reps` en écriture est retiré de l'API. En lecture, `target_sets` / `target_reps`
+  restent, tirés des séries prévues (suggestion de charge en séance).
 - Démarrer une routine recopie exercices **et séries prévues** (la recopie de l'ADR 0003
   continue, identifiants dérivés par SHA-256 comme `copiedExerciseId`).
 - En fin de séance, « Mettre à jour la routine » réécrit ses séries prévues avec celles faites

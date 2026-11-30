@@ -634,8 +634,8 @@ def put_program_day(
 
 
 def planned_set_id(program_exercise_id: UUID, position: int) -> UUID:
-    """Identifiant d'une série prévue créée par le serveur (cible « N x R », mise à jour depuis
-    une séance) : stable pour une même place, au format v4 (ADR 0003)."""
+    """Identifiant d'une série prévue créée par le serveur (séries par défaut, mise à jour
+    depuis une séance) : stable pour une même place, au format v4 (ADR 0003)."""
     digest = hashlib.sha256(program_exercise_id.bytes + position.to_bytes(2, "big")).digest()
     return UUID(bytes=digest[:16], version=4)
 
@@ -655,6 +655,36 @@ def _replace_planned_sets(planned: ProgramExercise, rows: list[dict[str, Any]]) 
     )
 
 
+@dataclass(frozen=True)
+class PlannedSetValues:
+    """Série prévue : colonnes du type de l'exercice seulement, toutes facultatives."""
+
+    position: int
+    set_type: SetType = SetType.NORMAL
+    weight_kg: Decimal | None = None
+    reps: int | None = None
+    duration_s: int | None = None
+    distance_m: Decimal | None = None
+
+
+# Séries prévues d'un exercice ajouté à une routine : trois séries normales, colonnes vides
+# (« à trouver en séance »), que l'éditeur de routine règle ensuite une par une.
+DEFAULT_PLANNED_SETS: tuple[PlannedSetValues, ...] = tuple(
+    PlannedSetValues(position=position) for position in range(3)
+)
+
+
+def _planned_rows(kind: str, sets: Sequence[PlannedSetValues]) -> list[dict[str, Any]]:
+    """Colonnes de chaque série prévue, celles du type de l'exercice seulement."""
+    return [
+        {
+            "set_type": one.set_type,
+            **{column: getattr(one, column) for column in MEASURES if column in COLUMNS[kind]},
+        }
+        for one in sorted(sets, key=lambda one: one.position)
+    ]
+
+
 def put_program_exercise(
     *,
     owner: User,
@@ -663,14 +693,13 @@ def put_program_exercise(
     exercise_id: UUID,
     position: int,
     details: dict[str, Any] | None = None,
-    targets: tuple[int, int] | None = None,
+    initial_sets: Sequence[PlannedSetValues] = DEFAULT_PLANNED_SETS,
 ) -> tuple[ProgramExercise, bool]:
     """Crée ou remplace un exercice d'une séance type de `owner`.
 
-    `details` : repos, superset, note, écrits seulement s'ils sont fournis. `targets` (séries,
-    répétitions) : raccourci de l'écran actuel des programmes, qui réécrit les séries prévues
-    en N séries « normales » de R répétitions, en gardant leurs charges par place (transition,
-    ADR 0017 : retiré avec la refonte de l'écran)."""
+    `details` : repos, superset, note, écrits seulement s'ils sont fournis. À la création
+    seulement, `initial_sets` devient ses séries prévues (par défaut `DEFAULT_PLANNED_SETS`),
+    aux places 0..n-1 ; un remplacement ne touche jamais aux séries (ADR 0017)."""
 
     def parents() -> dict[str, Any]:
         day = ProgramDay.objects.select_for_update().filter(pk=day_id, program__owner=owner).first()
@@ -691,34 +720,9 @@ def put_program_exercise(
             values={"position": position, **(details or {})},
             parents=parents,
         )
-        if targets is not None:
-            count, reps = targets
-            loads = {one.position: one.weight_kg for one in planned.sets.all()}
-            reps_column = "reps" in COLUMNS[planned.exercise.kind]
-            _replace_planned_sets(
-                planned,
-                [
-                    {
-                        "set_type": SetType.NORMAL,
-                        "weight_kg": loads.get(index),
-                        "reps": reps if reps_column else None,
-                    }
-                    for index in range(count)
-                ],
-            )
+        if created:
+            _replace_planned_sets(planned, _planned_rows(planned.exercise.kind, initial_sets))
     return planned, created
-
-
-@dataclass(frozen=True)
-class PlannedSetValues:
-    """Série prévue : colonnes du type de l'exercice seulement, toutes facultatives."""
-
-    position: int
-    set_type: SetType = SetType.NORMAL
-    weight_kg: Decimal | None = None
-    reps: int | None = None
-    duration_s: int | None = None
-    distance_m: Decimal | None = None
 
 
 def put_program_set(
