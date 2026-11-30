@@ -14,7 +14,7 @@ export default function ProgramsPage() {
       <div className="flex flex-col gap-3">
         <h1 className="text-[30px] leading-[1.05] font-extrabold type-title">Programmes</h1>
         <p className="text-ink-muted">
-          Des séances types, chacune avec ses exercices et leur cible (séries × répétitions).
+          Des séances types, chacune avec ses exercices et leurs séries prévues.
         </p>
       </div>
       <ProgramList />

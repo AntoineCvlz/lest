@@ -14,7 +14,7 @@ import { usePrograms, useSaveProgram } from "./use-programs";
 export const PROGRAMS_UNAVAILABLE = "Programmes indisponibles. Réessayez dans un instant.";
 export const PROGRAM_NOT_SAVED = "Programme non enregistré. Vérifiez la connexion et réessayez.";
 export const NO_PROGRAM =
-  "Aucun programme pour l’instant. Créez-en un : quelques séances types, chacune avec ses exercices et leur cible.";
+  "Aucun programme pour l’instant. Créez-en un : quelques séances types, chacune avec ses exercices et leurs séries prévues.";
 
 function plural(count: number, one: string, many: string): string {
   return `${String(count)} ${count > 1 ? many : one}`;
