@@ -300,8 +300,6 @@ describe("ProgramEditor", () => {
         day_id: DAY_ID,
         exercise_id: BENCH,
         position: 0,
-        target_sets: 3,
-        target_reps: 10,
       });
     });
   });

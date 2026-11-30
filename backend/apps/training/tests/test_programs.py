@@ -51,18 +51,36 @@ def planned_body(day_id: UUID, exercise: Exercise, **overrides: Any) -> dict[str
         "day_id": str(day_id),
         "exercise_id": str(exercise.pk),
         "position": 0,
-        "target_sets": 4,
-        "target_reps": 8,
         **overrides,
     }
 
 
-def planned(athlete: Athlete, day_id: UUID, exercise: Exercise, **overrides: Any) -> UUID:
+def planned(
+    athlete: Athlete,
+    day_id: UUID,
+    exercise: Exercise,
+    *,
+    sets: int | None = None,
+    reps: int | None = None,
+    **overrides: Any,
+) -> UUID:
+    """Un exercice de routine ; avec `sets` ou `reps`, ses séries prévues (trois par défaut)
+    deviennent `sets` séries normales de `reps` répétitions, écrites une par une."""
     planned_id = uuid4()
     response = athlete.put(
         f"/program-exercises/{planned_id}/", planned_body(day_id, exercise, **overrides)
     )
     assert response.status_code == 201
+    if sets is None and reps is None:
+        return planned_id
+    count = len(services.DEFAULT_PLANNED_SETS) if sets is None else sets
+    for position in range(max(count, len(services.DEFAULT_PLANNED_SETS))):
+        path = f"/program-sets/{services.planned_set_id(planned_id, position)}/"
+        if position >= count:
+            assert athlete.delete(path).status_code == 204
+            continue
+        body = {"program_exercise_id": str(planned_id), "position": position, "reps": reps}
+        assert athlete.put(path, body).status_code in {200, 201}
     return planned_id
 
 
@@ -75,7 +93,7 @@ def test_a_program_is_built_and_read_back_with_its_days_and_targets(
     program_id = program(alice)
     legs = day(alice, program_id, "Jambes", position=1)
     push = day(alice, program_id, "Poussée", position=0)
-    planned(alice, push, bench, target_sets=5, target_reps=5)
+    planned(alice, push, bench, sets=5, reps=5)
 
     [read] = alice.get("/programs/").json()
 
@@ -98,23 +116,12 @@ def test_writes_are_idempotent(alice: Athlete, bench: Exercise) -> None:
 
     assert alice.put(f"/programs/{program_id}/", {"name": "Renommé"}).status_code == 200
     replay = alice.put(
-        f"/program-exercises/{planned_id}/", planned_body(day_id, bench, target_reps=10)
+        f"/program-exercises/{planned_id}/", planned_body(day_id, bench, rest_seconds=90)
     )
     assert replay.status_code == 200
-    assert replay.json()["target_reps"] == 10
+    assert replay.json()["rest_seconds"] == 90
+    assert len(replay.json()["sets"]) == 3
     assert Program.objects.get().name == "Renommé"
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [("target_sets", 0), ("target_sets", 21), ("target_reps", 0), ("target_reps", 101)],
-)
-def test_targets_are_bounded(alice: Athlete, bench: Exercise, field: str, value: int) -> None:
-    day_id = day(alice, program(alice))
-
-    body = planned_body(day_id, bench, **{field: value})
-
-    assert alice.put(f"/program-exercises/{uuid4()}/", body).status_code == 422
 
 
 @pytest.mark.parametrize("name", ["", "   ", "\x00", "a\x00b", "tab\there", "x" * 81])
@@ -233,8 +240,8 @@ def test_a_workout_started_from_a_day_gets_its_exercises_and_targets(
 ) -> None:
     squat = make_exercise(name="Squat")
     day_id = day(alice, program(alice))
-    planned(alice, day_id, bench, position=0, target_sets=4, target_reps=8)
-    planned(alice, day_id, squat, position=1, target_sets=5, target_reps=5)
+    planned(alice, day_id, bench, position=0, sets=4, reps=8)
+    planned(alice, day_id, squat, position=1, sets=5, reps=5)
     workout_id = uuid4()
 
     started = start_from(alice, day_id, workout_id)
@@ -263,11 +270,15 @@ def test_editing_the_program_later_does_not_rewrite_the_workout(
     alice: Athlete, bench: Exercise
 ) -> None:
     day_id = day(alice, program(alice))
-    planned_id = planned(alice, day_id, bench, target_reps=8)
+    planned_id = planned(alice, day_id, bench, reps=8)
     workout_id = uuid4()
     start_from(alice, day_id, workout_id)
 
-    alice.put(f"/program-exercises/{planned_id}/", planned_body(day_id, bench, target_reps=12))
+    first = services.planned_set_id(planned_id, 0)
+    alice.put(
+        f"/program-sets/{first}/",
+        {"program_exercise_id": str(planned_id), "position": 0, "reps": 12},
+    )
     alice.delete(f"/program-days/{day_id}/")
 
     [line] = alice.get(f"/workouts/{workout_id}/").json()["exercises"]
@@ -306,7 +317,7 @@ def test_a_free_workout_has_no_targets(alice: Athlete, bench: Exercise) -> None:
 
 def test_programs_are_in_the_data_export(alice: Athlete, bench: Exercise) -> None:
     day_id = day(alice, program(alice))
-    planned(alice, day_id, bench, target_sets=3, target_reps=10)
+    planned(alice, day_id, bench, sets=3, reps=10)
 
     exported = export_account(alice.user)["programs"]
 
@@ -394,7 +405,7 @@ def test_copied_targets_stay_in_the_export_once_the_program_is_gone(
 ) -> None:
     program_id = program(alice)
     day_id = day(alice, program_id)
-    planned(alice, day_id, bench, target_sets=3, target_reps=8)
+    planned(alice, day_id, bench, sets=3, reps=8)
     start_from(alice, day_id)
     alice.delete(f"/programs/{program_id}/")
 

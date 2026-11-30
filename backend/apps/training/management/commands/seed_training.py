@@ -58,7 +58,10 @@ class Command(BaseCommand):
                     day_id=day.id,
                     exercise_id=catalog[target.source_id],
                     position=target.position,
-                    targets=(target.target_sets, target.target_reps),
+                    initial_sets=[
+                        services.PlannedSetValues(position=position, reps=target.target_reps)
+                        for position in range(target.target_sets)
+                    ],
                 )
 
         workouts = demo.plan(today=timezone.localdate())

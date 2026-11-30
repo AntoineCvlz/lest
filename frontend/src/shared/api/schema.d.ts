@@ -1295,8 +1295,8 @@ export interface components {
         /**
          * ProgramExerciseIn
          * @description Exercice de routine. Repos, superset, note : absent, gardé ; `null`, effacé (comme les
-         *     exercices de séance). `target_sets` et `target_reps` ensemble : raccourci de l'écran
-         *     actuel, qui réécrit les séries prévues (transition, ADR 0017).
+         *     exercices de séance). Ses séries prévues passent par `/program-sets/` ; à la création, le
+         *     serveur en pose trois vides (ADR 0017).
          */
         ProgramExerciseIn: {
             /**
@@ -1317,10 +1317,6 @@ export interface components {
             rest_seconds?: number | null;
             /** Superset */
             superset?: number | null;
-            /** Target Reps */
-            target_reps?: number | null;
-            /** Target Sets */
-            target_sets?: number | null;
         };
         /** ProgramExerciseOut */
         ProgramExerciseOut: {

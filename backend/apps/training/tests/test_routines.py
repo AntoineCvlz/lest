@@ -1,4 +1,4 @@
-"""Routines (ADR 0017) : séries prévues, raccourci « N x R », recopie au démarrage d'une
+"""Routines (ADR 0017) : séries prévues, séries par défaut, recopie au démarrage d'une
 séance, « Mettre à jour la routine », plafonds, isolation et migration des cibles."""
 
 from datetime import UTC, datetime
@@ -78,7 +78,7 @@ def test_an_exercise_holds_at_most_20_planned_sets(
     alice: Athlete, bench: Exercise, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(services, "MAX_PLANNED_SETS", 4)
-    _, planned_id = routine(alice, bench, target_sets=4)
+    _, planned_id = routine(alice, bench, sets=4)
 
     refused = planned_set(alice, planned_id, 9)
 
@@ -99,24 +99,41 @@ def test_another_account_cannot_touch_planned_sets(alice: Athlete, bench: Exerci
     assert ProgramSet.objects.filter(pk=set_id).exists()
 
 
-def test_the_n_by_r_shortcut_rewrites_sets_and_keeps_loads(alice: Athlete, bench: Exercise) -> None:
-    day_id, planned_id = routine(alice, bench, target_sets=3, target_reps=8)
-    first = ProgramSet.objects.get(program_exercise_id=planned_id, position=0)
+def test_an_added_exercise_gets_three_empty_sets_that_a_replacement_keeps(
+    alice: Athlete, bench: Exercise
+) -> None:
+    day_id, planned_id = routine(alice, bench)
+
+    assert sets_of(planned_id) == [("normal", None, None)] * 3
+    first = services.planned_set_id(planned_id, 0)
     alice.put(
-        f"/program-sets/{first.pk}/",
+        f"/program-sets/{first}/",
         {"program_exercise_id": str(planned_id), "position": 0, "weight_kg": "80", "reps": 8},
     )
-
     body = {"day_id": str(day_id), "exercise_id": str(bench.pk), "position": 0}
-    shown = alice.put(
-        f"/program-exercises/{planned_id}/", body | {"target_sets": 2, "target_reps": 10}
-    ).json()
+    # L'ancien raccourci « N x R » n'est plus lu : les séries prévues restent.
+    replaced = alice.put(
+        f"/program-exercises/{planned_id}/",
+        body | {"rest_seconds": 90, "target_sets": 1, "target_reps": 10},
+    )
 
-    assert sets_of(planned_id) == [("normal", 80.0, 10), ("normal", None, 10)]
-    assert (shown["target_sets"], shown["target_reps"]) == (2, 10)
-    # Sans cible ni détail : les séries prévues restent.
-    alice.put(f"/program-exercises/{planned_id}/", body | {"rest_seconds": 90})
-    assert len(sets_of(planned_id)) == 2
+    assert replaced.status_code == 200
+    assert sets_of(planned_id) == [
+        ("normal", 80.0, 8),
+        ("normal", None, None),
+        ("normal", None, None),
+    ]
+    assert (replaced.json()["target_sets"], replaced.json()["target_reps"]) == (3, 8)
+
+
+def test_default_sets_only_take_the_columns_of_the_kind(alice: Athlete) -> None:
+    plank = make_exercise(name="Gainage", kind=ExerciseKind.DURATION)
+    _, planned_id = routine(alice, plank)
+
+    rows = ProgramSet.objects.filter(program_exercise_id=planned_id)
+    assert [(row.set_type, row.duration_s, row.reps) for row in rows] == [
+        ("normal", None, None)
+    ] * 3
 
 
 def test_a_routine_holds_up_to_50_routines_per_folder(alice: Athlete) -> None:
@@ -141,7 +158,7 @@ def start_routine(athlete: Athlete, day_id: UUID) -> UUID:
 def test_starting_a_routine_copies_its_planned_sets_and_details(
     alice: Athlete, bench: Exercise
 ) -> None:
-    day_id, planned_id = routine(alice, bench, target_sets=2, target_reps=8)
+    day_id, planned_id = routine(alice, bench, sets=2, reps=8)
     body = {"day_id": str(day_id), "exercise_id": str(bench.pk), "position": 0}
     alice.put(f"/program-exercises/{planned_id}/", body | {"rest_seconds": 150, "note": "Lent"})
     planned_set(alice, planned_id, 5, set_type="warmup", weight_kg="40", reps=10)
@@ -161,7 +178,7 @@ def test_starting_a_routine_copies_its_planned_sets_and_details(
 def test_updating_the_routine_takes_the_sets_done_and_added_exercises(
     alice: Athlete, bench: Exercise
 ) -> None:
-    day_id, planned_id = routine(alice, bench, target_sets=3, target_reps=8)
+    day_id, planned_id = routine(alice, bench, sets=3, reps=8)
     workout_id = start_routine(alice, day_id)
     copied = services.copied_exercise_id(workout_id, planned_id)
     for position, (kg, reps) in enumerate((("80", 8), ("82.5", 6))):
