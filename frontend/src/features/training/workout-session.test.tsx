@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -37,6 +37,10 @@ const benchItem = {
   exercise_category: "chest",
   exercise_kind: "weight_reps",
   exercise_image: null,
+  rest_seconds: null,
+  superset: null,
+  note: null,
+  planned_sets: [],
   target_sets: null as number | null,
   target_reps: null as number | null,
   sets: [],
@@ -173,8 +177,8 @@ describe("WorkoutSession", () => {
 
     await user.click(await screen.findByRole("button", { name: "Démarrer Poussée (PPL)" }));
 
-    const list = await screen.findByRole("list", { name: "Exercices de la séance" });
-    expect(list).toHaveTextContent("Développé couché0 sur 3 séries, cible 3 × 8");
+    // Carte affichée tout de suite, avant la réponse du serveur (copie de la séance type).
+    expect(await screen.findByRole("region", { name: "Développé couché" })).toBeVisible();
     await waitFor(() => {
       expect(state.writes).toEqual([
         {
@@ -185,9 +189,9 @@ describe("WorkoutSession", () => {
         },
       ]);
     });
-    // Relue sur le serveur : la même ligne, sous l'identifiant dérivé par l'API.
-    await user.click(within(list).getByRole("button", { name: /Développé couché/ }));
-    expect(await screen.findByRole("heading", { name: "Développé couché" })).toBeVisible();
+    // Relue sur le serveur : la même carte, sous l'identifiant dérivé par l'API.
+    expect(await screen.findByRole("button", { name: "Valider la série 1" })).toBeVisible();
+    expect(screen.getAllByRole("region", { name: "Développé couché" })).toHaveLength(1);
   });
 
   it("invite à créer un programme quand il n'y a aucune séance type", async () => {
@@ -205,17 +209,18 @@ describe("WorkoutSession", () => {
     );
   });
 
-  it("reprend la séance en cours et ajoute un exercice à la suite, puis ouvre sa saisie", async () => {
+  it("reprend la séance en cours et ajoute un exercice à la suite, en une nouvelle carte", async () => {
     const state = api({ current: ongoing, exercises: [benchItem] });
     const user = userEvent.setup();
     renderWithQuery(<WorkoutSession />);
 
-    const list = await screen.findByRole("list", { name: "Exercices de la séance" });
-    expect(within(list).getByRole("listitem")).toHaveTextContent("Développé couchéAucune série");
+    expect(await screen.findByRole("region", { name: "Développé couché" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Ajouter un exercice" }));
     await user.click(await screen.findByRole("button", { name: /Développé couché/ }));
 
-    expect(await screen.findByRole("heading", { name: "Développé couché" })).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByRole("region", { name: "Développé couché" })).toHaveLength(2);
+    });
     await waitFor(() => {
       expect(state.writes).toEqual([
         {
@@ -226,8 +231,6 @@ describe("WorkoutSession", () => {
         },
       ]);
     });
-    await user.click(screen.getByRole("button", { name: "Retour à la séance" }));
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("annonce un exercice refusé par le serveur et le retire de la séance", async () => {

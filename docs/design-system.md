@@ -99,5 +99,18 @@ Deux familles variables sous licence OFL, **auto-hébergées** par `next/font` (
 ## Passage de « Fonte calibrée » à « Magnésie »
 
 Fait dans la PR du 2026-11-18 : tokens, polices, `type-title` / `type-value` à la place des
-largeurs Archivo. L'écran de séance en tableau, les cartes d'exercice et le minuteur en bas
-d'écran arrivent avec la refonte de la séance (PR suivantes).
+largeurs Archivo. L'écran de séance en tableau est arrivé le 2026-11-19 :
+
+- **Carte d'exercice** (`features/training/exercise-card.tsx`) : vignette, nom, note de la
+  routine ; tableau Série, Précédent (série de la dernière fois à la même place), colonnes du
+  type d'exercice (charge, reps, durée « m:ss », distance), coche de 48 px.
+- **Ligne à faire** : champs pré-remplis (série prévue de la routine, sinon proposition) ; la
+  coche valide la série d'un appui et lance le repos. **Ligne faite** : fond `done` et coche
+  pleine (`aria-pressed`) ; un champ corrigé est réenregistré en le quittant ; décocher supprime
+  la série et garde la ligne.
+- **Numéro de série** : bouton qui ouvre le type (normale, É échauffement, D dégressive, X
+  jusqu'à l'échec) et le RPE ; la lettre accompagne toujours la couleur.
+- **Bas d'écran** : dernière annonce (série validée, record, champ à corriger) et minuteur de
+  repos, collés au-dessus des onglets.
+
+Restent : routines et exercices perso dans le même style, fiche d'exercice et statistiques.
