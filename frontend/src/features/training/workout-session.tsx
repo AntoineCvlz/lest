@@ -10,10 +10,9 @@ import type { Schemas } from "@/shared/api/client";
 import { useWakeLock } from "@/shared/lib/use-wake-lock";
 import { Button } from "@/shared/ui/button";
 
-import { ExerciseImage } from "./exercise-image";
+import { ExerciseCard } from "./exercise-card";
 import { ExerciseLibrary } from "./exercise-library";
 import { RestNotificationToggle, RestTimer } from "./rest-timer";
-import { SetEntry } from "./set-entry";
 import { usePrograms } from "./use-programs";
 import { useRestTimer } from "./use-rest-timer";
 import { WorkoutHistory } from "./workout-history";
@@ -30,11 +29,6 @@ export const FINISHED = "Séance terminée et enregistrée.";
 export const FINISHED_OFFLINE = "Séance terminée sur cet appareil, envoi au retour du réseau.";
 
 const TIME = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
-
-function setCount(count: number): string {
-  if (count === 0) return "Aucune série";
-  return count === 1 ? "1 série" : `${String(count)} séries`;
-}
 
 function Alert({ children }: { children: string }) {
   return (
@@ -55,30 +49,15 @@ function OngoingWorkout({
   const finish = useFinishWorkout();
   const [picking, setPicking] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  // Exercice dont on saisit les séries (identifiant de l'exercice de séance).
-  const [active, setActive] = useState<string | null>(null);
+  // Annonce de la dernière saisie (série validée, record, refus d'un champ).
+  const [announce, setAnnounce] = useState("");
   const profile = useProfile();
-  // Partagé par la liste et la saisie : le repos continue quand on change d'exercice.
+  // Un seul repos pour la séance : il continue d'un exercice à l'autre.
   const timer = useRestTimer();
   // Écran allumé pendant toute la séance (CLAUDE.md, usage en salle).
   useWakeLock(true);
   const system = profile.data?.unit_system ?? "metric";
   const exercises = workout.data?.exercises ?? [];
-  const activeItem = exercises.find((item) => item.id === active);
-
-  if (activeItem) {
-    return (
-      <SetEntry
-        workoutId={ongoing.id}
-        item={activeItem}
-        system={system}
-        timer={timer}
-        onClose={() => {
-          setActive(null);
-        }}
-      />
-    );
-  }
 
   if (picking) {
     return (
@@ -98,10 +77,9 @@ function OngoingWorkout({
         </div>
         <ExerciseLibrary
           onSelect={(exercise) => {
-            // En file (ADR 0015) : directement à la saisie de la première série de l'exercice.
-            const added = add.mutate(exercise);
+            // En file (ADR 0015) : la carte de l'exercice s'ajoute tout de suite.
+            add.mutate(exercise);
             setPicking(false);
-            if (added) setActive(added);
           }}
         />
       </section>
@@ -111,7 +89,6 @@ function OngoingWorkout({
   return (
     <div className="flex flex-col gap-6">
       <p className="text-ink-muted">Commencée à {TIME.format(new Date(ongoing.started_at))}</p>
-      <RestTimer timer={timer} />
       {timer.remaining !== null && <RestNotificationToggle />}
       <p role="status" className="text-ink-muted empty:hidden">
         {workout.isPending ? "Chargement de la séance…" : ""}
@@ -124,41 +101,20 @@ function OngoingWorkout({
         (exercises.length === 0 ? (
           <p>Ajoutez un premier exercice pour commencer.</p>
         ) : (
-          <ol aria-label="Exercices de la séance" className="border-line-subtle border-t">
+          <div className="flex flex-col gap-4">
             {exercises.map((item) => (
-              <li key={item.id} className="border-line-subtle border-b">
-                <button
-                  type="button"
-                  className="hover:bg-surface flex min-h-14 w-full items-center gap-3 px-1 py-3 text-left"
-                  onClick={() => {
-                    setActive(item.id);
-                  }}
-                >
-                  <ExerciseImage
-                    image={item.exercise_image}
-                    category={item.exercise_category}
-                    size="thumb"
-                  />
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span
-                      className="block text-[17px] font-bold"
-                      lang={item.exercise_name_language}
-                    >
-                      {item.exercise_name}
-                    </span>
-                    <span className="text-ink-muted block text-sm">
-                      {item.target_sets === null
-                        ? setCount(item.sets.length)
-                        : `${String(item.sets.filter((one) => one.set_type !== "warmup").length)} sur ${String(item.target_sets)} séries, cible ${String(item.target_sets)} × ${String(item.target_reps)}`}
-                    </span>
-                  </span>
-                </button>
-              </li>
+              <ExerciseCard
+                key={item.id}
+                workoutId={ongoing.id}
+                item={item}
+                system={system}
+                timer={timer}
+                onAnnounce={setAnnounce}
+              />
             ))}
-          </ol>
+          </div>
         ))}
       <Button
-        variant="primary"
         size="lg"
         block
         disabled={!workout.isSuccess}
@@ -199,6 +155,13 @@ function OngoingWorkout({
           Terminer la séance
         </Button>
       )}
+      {/* Dans la zone du pouce, au-dessus des onglets : repos et dernière saisie. */}
+      <div className="bg-ground sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] flex flex-col gap-2 py-2 empty:hidden">
+        <p role="status" className="font-semibold empty:hidden">
+          {announce}
+        </p>
+        <RestTimer timer={timer} />
+      </div>
     </div>
   );
 }

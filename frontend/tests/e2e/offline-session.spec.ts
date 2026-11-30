@@ -25,24 +25,26 @@ test("saisit une série hors ligne, la garde au rechargement et l'envoie au reto
   const choice = page.getByRole("button", { name: /^Barbell Bench Press/ }).first();
   await expect(choice).toBeEnabled();
   await choice.click();
-  await page.getByRole("button", { name: "Valider la série" }).click();
-  await expect(page.getByText(/^Série 1 enregistrée\./)).toBeVisible();
+  const cards = page.getByRole("region", { name: "Barbell Bench Press" });
+  const card = cards.first();
+  await card.getByRole("button", { name: "Valider la série 1" }).click();
+  await expect(page.getByText(/^Série 1 validée\./)).toBeVisible();
 
   // Réseau coupé en salle : la série est gardée sur le téléphone.
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Valider la série" }).click();
+  await card.getByRole("button", { name: "Ajouter une série" }).click();
+  await card.getByRole("button", { name: "Valider la série 2" }).click();
   await expect(
-    page.getByText("Série 2 enregistrée sur cet appareil, envoi au retour du réseau."),
+    page.getByText("Série 2 gardée sur cet appareil, envoi au retour du réseau."),
   ).toBeVisible();
   const pending = page.getByText("1 saisie en attente d’envoi, gardée sur cet appareil.");
   await expect(pending).toBeVisible();
-  await expect(page.getByRole("list", { name: "Séries de la séance" })).toContainText("Série 2");
+  await expect(card.getByRole("button", { name: "Série 2 faite : annuler" })).toBeVisible();
 
   // App rouverte sans réseau : la séance et la série en attente sont toujours là.
   await expectStoredWrites(page, 1);
   await page.reload();
-  const plan = page.getByRole("list", { name: "Exercices de la séance" });
-  await expect(plan).toContainText("2 séries");
+  await expect(card.getByRole("button", { name: "Série 2 faite : annuler" })).toBeVisible();
   await expect(pending).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
 
@@ -57,19 +59,18 @@ test("saisit une série hors ligne, la garde au rechargement et l'envoie au reto
     .getByRole("button", { name: /^Barbell Bench Press/ })
     .first()
     .click();
-  await expect(page.getByRole("button", { name: "Valider la série" })).toBeVisible();
+  await expect(cards).toHaveCount(2);
   await expect(
     page.getByText("2 saisies en attente d’envoi, gardées sur cet appareil."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Retour à la séance" }).click();
 
   // Retour du réseau : la série part, puis le serveur la renvoie.
   // Saisies rejouées une par une, dans l'ordre : quelques allers-retours.
   await context.setOffline(false);
   await expect(page.getByText(/en attente d’envoi/)).toBeHidden({ timeout: QUEUE_DRAIN_TIMEOUT });
   await page.reload();
-  await expect(plan).toContainText("2 séries");
-  await expect(plan.getByRole("listitem")).toHaveCount(2);
+  await expect(cards).toHaveCount(2);
+  await expect(card.getByRole("button", { name: "Série 2 faite : annuler" })).toBeVisible();
   expect(cspViolations).toEqual([]);
 });
 

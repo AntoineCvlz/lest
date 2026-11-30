@@ -14,6 +14,7 @@ import { fetchClient, type Schemas } from "@/shared/api/client";
 import {
   applyDelete,
   applySave,
+  setTypeOf,
   DELETE_SET,
   SAVE_SET,
   type DeleteSetVariables,
@@ -65,6 +66,8 @@ export interface NewSet {
   distanceM?: number | null;
   rpe: number | null;
   isWarmup: boolean;
+  /** Type de série (ADR 0017) ; absent : déduit de `isWarmup` (saisie mise en file avant). */
+  setType?: SetOut["set_type"];
   /** Moment de la série ; une modification garde celui d'origine. */
   performedAt?: string;
 }
@@ -95,7 +98,7 @@ export function registerSetWrites(queryClient: QueryClient): void {
           duration_s: set.durationS ?? null,
           distance_m: distance === null ? null : distance.toFixed(1),
           rpe: set.rpe,
-          set_type: set.isWarmup ? "warmup" : "normal",
+          set_type: setTypeOf(set),
           performed_at: set.performedAt,
         },
       });

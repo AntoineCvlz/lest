@@ -42,13 +42,18 @@ function withSets(
   };
 }
 
+/** Type envoyé : celui de la ligne, sinon échauffement ou série normale. */
+export function setTypeOf(set: NewSet): SetOut["set_type"] {
+  return set.setType ?? (set.isWarmup ? "warmup" : "normal");
+}
+
 /** La séance telle qu'elle sera une fois la série enregistrée. */
 export function applySave(workout: WorkoutDetail, { id, position, set }: SaveSetVariables) {
   const shown: SetOut = {
     id,
     workout_exercise_id: set.workoutExerciseId,
     position,
-    set_type: set.isWarmup ? "warmup" : "normal",
+    set_type: setTypeOf(set),
     weight_kg: set.weightKg,
     reps: set.reps,
     duration_s: set.durationS ?? null,

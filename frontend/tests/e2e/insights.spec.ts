@@ -30,10 +30,10 @@ test("le Bilan accueille le compte, puis reflète une pesée et une séance de c
     .getByRole("button", { name: /^Course à pied/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "+1 minute" }).click();
-  await page.getByRole("button", { name: "Valider la série" }).click();
-  await expect(page.getByRole("list", { name: "Séries de la séance" })).toContainText("31:00");
-  await page.getByRole("button", { name: "Retour à la séance" }).click();
+  const run = page.getByRole("region", { name: "Course à pied" });
+  await run.getByRole("textbox", { name: "Durée, série 1" }).fill("31:00");
+  await run.getByRole("button", { name: "Valider la série 1" }).click();
+  await expect(run.getByRole("button", { name: "Série 1 faite : annuler" })).toBeVisible();
   await page.getByRole("button", { name: "Terminer la séance" }).click();
   await page.getByRole("button", { name: "Terminer", exact: true }).click();
   await expect(page.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
