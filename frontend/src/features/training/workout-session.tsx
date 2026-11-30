@@ -13,6 +13,7 @@ import { Button } from "@/shared/ui/button";
 import { ExerciseCard } from "./exercise-card";
 import { ExerciseLibrary } from "./exercise-library";
 import { RestNotificationToggle, RestTimer } from "./rest-timer";
+import { RoutineUpdate } from "./routine-update";
 import { usePrograms } from "./use-programs";
 import { useRestTimer } from "./use-rest-timer";
 import { WorkoutHistory } from "./workout-history";
@@ -42,7 +43,7 @@ function OngoingWorkout({
 }: {
   ongoing: Schemas["WorkoutOut"];
   /** `online` : envoyée tout de suite, ou gardée sur l'appareil. */
-  onFinished: (online: boolean) => void;
+  onFinished: (online: boolean, workout: Schemas["WorkoutOut"]) => void;
 }) {
   const workout = useWorkout(ongoing.id);
   const add = useAddExercise(workout.data);
@@ -138,7 +139,7 @@ function OngoingWorkout({
             <Button
               onClick={() => {
                 finish.mutate(ongoing);
-                onFinished(onlineManager.isOnline());
+                onFinished(onlineManager.isOnline(), ongoing);
               }}
             >
               Terminer
@@ -225,6 +226,8 @@ function SessionScreen() {
   const start = useStartWorkout();
   // Séance terminée : texte annoncé (envoyée, ou gardée sur l'appareil).
   const [finished, setFinished] = useState("");
+  // Séance terminée suivie d'une routine : proposer de la mettre à jour.
+  const [routine, setRoutine] = useState<{ workoutId: string; name: string } | null>(null);
 
   if (ongoing.isPending) {
     return (
@@ -253,8 +256,9 @@ function SessionScreen() {
     return (
       <OngoingWorkout
         ongoing={ongoing.data}
-        onFinished={(online) => {
+        onFinished={(online, workout) => {
           setFinished(online ? FINISHED : FINISHED_OFFLINE);
+          setRoutine(workout.program_day_id ? { workoutId: workout.id, name: workout.name } : null);
         }}
       />
     );
@@ -266,6 +270,7 @@ function SessionScreen() {
       <p role="status" className="empty:hidden">
         {finished}
       </p>
+      {routine && <RoutineUpdate workoutId={routine.workoutId} routineName={routine.name} />}
       <p className="text-ink-muted">Aucune séance en cours.</p>
       <Button
         variant="primary"
@@ -273,6 +278,7 @@ function SessionScreen() {
         block
         onClick={() => {
           setFinished("");
+          setRoutine(null);
           void start.mutate();
         }}
       >
@@ -281,6 +287,7 @@ function SessionScreen() {
       <ProgramStarts
         onStart={(day) => {
           setFinished("");
+          setRoutine(null);
           void start.mutate(day);
         }}
       />
