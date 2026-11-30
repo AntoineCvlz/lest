@@ -305,6 +305,20 @@ describe("WorkoutSession", () => {
       ]);
     });
     expect(screen.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
+    // Séance libre : rien à reporter dans une routine.
+    expect(screen.queryByRole("button", { name: "Mettre à jour la routine" })).toBeNull();
+  });
+
+  it("propose de mettre à jour la routine suivie une fois la séance terminée", async () => {
+    api({ current: { ...ongoing, program_day_id: DAY_ID } });
+    const user = userEvent.setup();
+    renderWithQuery(<WorkoutSession />);
+
+    await user.click(await screen.findByRole("button", { name: "Terminer la séance" }));
+    await user.click(screen.getByRole("button", { name: "Terminer" }));
+
+    expect(await screen.findByRole("heading", { name: "Routine suivie" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Mettre à jour la routine" })).toBeVisible();
   });
 
   it("annonce une panne et permet de réessayer", async () => {

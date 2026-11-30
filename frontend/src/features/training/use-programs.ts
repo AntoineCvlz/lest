@@ -140,3 +140,29 @@ export function useDeletePlannedExercise() {
 export function nextPosition(items: readonly { position: number }[]): number {
   return Math.max(-1, ...items.map((item) => item.position)) + 1;
 }
+
+/** Séance faite hors routine, ou routine supprimée depuis (409 de l'API). */
+export class NoRoutineError extends Error {
+  constructor() {
+    super("Séance sans routine");
+  }
+}
+
+/**
+ * « Mettre à jour la routine » (ADR 0017) : les séries faites remplacent les séries prévues de
+ * la séance type suivie, les exercices ajoutés la rejoignent. Réseau exigé (les programmes ne
+ * sont pas mis en file, ADR 0015) ; rejouable sans doublon.
+ */
+export function useUpdateRoutine() {
+  return useProgramWrite(async (workoutId: string) => {
+    const { data, response } = await fetchClient.POST(
+      "/api/v1/workouts/{workout_id}/update-routine/",
+      {
+        params: { path: { workout_id: workoutId } },
+      },
+    );
+    if (response.status === 409) throw new NoRoutineError();
+    if (!data) throw new WorkoutRequestFailed(response.status);
+    return data;
+  });
+}

@@ -53,6 +53,18 @@ test("crée un programme, une séance type et règle la cible d'un exercice", as
   const card = page.getByRole("region", { name: "Barbell Bench Press" });
   await expect(card.getByRole("button", { name: "Valider la série 4" })).toBeVisible();
   await expect(card.getByRole("textbox", { name: "Reps, série 1" })).toHaveValue("8");
+
+  // Une série faite à 6 reps, séance terminée : la routine reprend les séries faites.
+  await card.getByRole("textbox", { name: "Reps, série 1" }).fill("6");
+  await card.getByRole("button", { name: "Valider la série 1" }).click();
+  await expect(card.getByRole("button", { name: "Série 1 faite : annuler" })).toBeVisible();
+  await page.getByRole("button", { name: "Terminer la séance" }).click();
+  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Routine « Poussée »" })).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Mettre à jour la routine" }).click();
+  await expect(page.getByText("Routine mise à jour avec cette séance.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Routine « Poussée »" })).toBeFocused();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
   expect(cspViolations).toEqual([]);
 });
