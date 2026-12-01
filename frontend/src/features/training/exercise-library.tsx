@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import type { Schemas } from "@/shared/api/client";
 import { useDebouncedValue } from "@/shared/lib/use-debounced-value";
@@ -10,11 +11,15 @@ import { SelectField } from "@/shared/ui/select-field";
 import { TextField } from "@/shared/ui/text-field";
 
 import { CATEGORY_LABELS, type Category } from "./categories";
+import { CustomExerciseForm } from "./custom-exercise-form";
 import { ExerciseImage } from "./exercise-image";
+import { searchSeen } from "./offline-catalog";
+import { useCustomExercises } from "./use-custom-exercises";
 import { useExerciseFilters, useExercises, type ExerciseSearch } from "./use-exercises";
 
 export const CATALOG_UNAVAILABLE = "Catalogue indisponible. Réessayez dans un instant.";
-export const NO_MATCH = "Aucun exercice ne correspond. Modifiez la recherche ou les filtres.";
+export const NO_MATCH =
+  "Aucun exercice ne correspond. Modifiez la recherche ou les filtres, ou créez l’exercice.";
 export const NO_SEEN_MATCH =
   "Hors ligne : aucun exercice déjà consulté sur cet appareil ne correspond.";
 
@@ -110,13 +115,25 @@ export function ExerciseLibrary({
     equipment,
   };
   const exercises = useExercises(search);
+  const custom = useCustomExercises();
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState("");
+  const mineHeading = useRef<HTMLHeadingElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  // Exercices perso actifs, filtrés comme le catalogue (ils n'y figurent pas, ADR 0017).
+  const mine = searchSeen(
+    (custom.data ?? []).filter((one) => one.is_active),
+    search,
+  );
   const filters = useExerciseFilters();
   const offline = exercises.offline;
   const items = offline ?? exercises.data?.pages.flatMap((page) => page.items) ?? [];
   const active = [category, muscle, equipment].filter((value) => value !== null).length;
   const filtered = q.trim() !== "" || active > 0;
   const empty =
-    items.length === 0 && (offline !== null || (!exercises.isPending && !exercises.isError));
+    items.length === 0 &&
+    mine.length === 0 &&
+    (offline !== null || (!exercises.isPending && !exercises.isError));
   // Liste provisoire (recherche en cours) : pas de choix sur un résultat périmé.
   const stale = exercises.isPlaceholderData && offline === null;
 
@@ -125,6 +142,38 @@ export function ExerciseLibrary({
     setCategory(null);
     setMuscle(null);
     setEquipment(null);
+  }
+
+  if (creating) {
+    return (
+      <section aria-labelledby="nouvel-exercice" className="flex flex-col gap-5">
+        <h2 id="nouvel-exercice" className="type-title text-[22px] font-extrabold">
+          Nouvel exercice
+        </h2>
+        <CustomExerciseForm
+          initialName={q.trim()}
+          onCancel={() => {
+            flushSync(() => {
+              setCreating(false);
+            });
+            createButton.current?.focus();
+          }}
+          onSaved={(exercise) => {
+            if (onSelect) {
+              setCreating(false);
+              onSelect(exercise);
+              return;
+            }
+            flushSync(() => {
+              reset();
+              setCreating(false);
+              setCreated(`Exercice « ${exercise.name} » créé.`);
+            });
+            mineHeading.current?.focus();
+          }}
+        />
+      </section>
+    );
   }
 
   return (
@@ -139,6 +188,7 @@ export function ExerciseLibrary({
           value={q}
           onChange={(event) => {
             setQ(event.target.value);
+            setCreated("");
           }}
         />
         {/* Repliés : sur mobile, les trois listes repousseraient les résultats hors de l'écran. */}
@@ -208,7 +258,41 @@ export function ExerciseLibrary({
         </details>
       </search>
 
+      <Button
+        ref={createButton}
+        onClick={() => {
+          setCreated("");
+          setCreating(true);
+        }}
+      >
+        Créer un exercice
+      </Button>
+      {mine.length > 0 && (
+        <section aria-labelledby="mes-exercices" className="flex flex-col gap-2">
+          <h2
+            id="mes-exercices"
+            ref={mineHeading}
+            tabIndex={-1}
+            className="type-title text-[22px] font-extrabold"
+          >
+            Mes exercices
+          </h2>
+          <ul aria-labelledby="mes-exercices" className="border-line-subtle border-t">
+            {mine.map((exercise) => (
+              <ExerciseItem
+                key={exercise.id}
+                exercise={exercise}
+                onSelect={onSelect}
+                disabled={selecting}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Un seul message d'état : la création, puis le résumé de la recherche. */}
       <p role="status" className="text-ink-muted empty:hidden">
+        {created !== "" && <strong className="text-ink block">{created}</strong>}
         {offline
           ? offline.length === 0
             ? NO_SEEN_MATCH
@@ -219,7 +303,7 @@ export function ExerciseLibrary({
               ? ""
               : empty
                 ? NO_MATCH
-                : summary(items.length, exercises.hasNextPage)}
+                : summary(items.length + mine.length, exercises.hasNextPage)}
       </p>
       <div role="alert" className="empty:hidden">
         {exercises.isError && offline === null && (

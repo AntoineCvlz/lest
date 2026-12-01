@@ -14,7 +14,7 @@ import {
 } from "@/features/nutrition/use-nutrition";
 import { PROFILE_QUERY_KEY } from "@/features/profile/use-profile";
 import { isCatalogSearch, isRecentSearch } from "@/features/training/offline-catalog";
-import { PROGRAMS_KEY, WORKOUTS_KEY } from "@/features/training/query-keys";
+import { CUSTOM_EXERCISES_KEY, PROGRAMS_KEY, WORKOUTS_KEY } from "@/features/training/query-keys";
 import { EXERCISE_FILTERS_KEY, EXERCISES_QUERY_KEY } from "@/features/training/use-exercises";
 import { isKeptForSession, registerSetWrites } from "@/features/training/use-sets";
 import { registerWorkoutWrites } from "@/features/training/use-workout";
@@ -61,6 +61,7 @@ function keepOfflineQueries(queryClient: QueryClient): void {
   for (const queryKey of [
     PROFILE_QUERY_KEY,
     PROGRAMS_KEY,
+    CUSTOM_EXERCISES_KEY,
     WORKOUTS_KEY,
     EXERCISES_QUERY_KEY,
     EXERCISE_FILTERS_KEY,

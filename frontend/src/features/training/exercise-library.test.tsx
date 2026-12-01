@@ -6,10 +6,13 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/shared/test/msw-server";
 import { renderWithQuery } from "@/shared/test/render";
 
+import { NAME_MISSING, TOO_MANY } from "./custom-exercise-form";
 import { CATALOG_UNAVAILABLE, ExerciseLibrary, NO_MATCH, NO_SEEN_MATCH } from "./exercise-library";
 
 const LIST_URL = "*/api/v1/exercises/";
 const FILTERS_URL = "*/api/v1/exercise-filters/";
+const CUSTOM_URL = "*/api/v1/custom-exercises/";
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function exercise(id: string, name: string, overrides: object = {}) {
   return {
@@ -35,9 +38,13 @@ const englishOnly = exercise("8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a03", "Cable cros
 });
 
 /** Requêtes reçues par l'API simulée : paramètres de chaque recherche. */
-function catalog(pages: Record<string, { items: object[]; next_cursor: string | null }>) {
+function catalog(
+  pages: Record<string, { items: object[]; next_cursor: string | null }>,
+  custom: object[] = [],
+) {
   const seen: URLSearchParams[] = [];
   server.use(
+    http.get(CUSTOM_URL, () => HttpResponse.json({ items: custom })),
     http.get(LIST_URL, ({ request }) => {
       const params = new URL(request.url).searchParams;
       seen.push(params);
@@ -179,5 +186,147 @@ describe("ExerciseLibrary", () => {
     } finally {
       onlineManager.setOnline(true);
     }
+  });
+
+  describe("exercices perso", () => {
+    const sled = exercise("8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a04", "Poussée de traîneau", {
+      category: "legs",
+      muscles: [],
+      equipment: [],
+      is_active: true,
+    });
+    const archived = exercise("8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a05", "Pompes lestées", {
+      is_active: false,
+    });
+
+    /** PUT reçus par l'API simulée ; l'exercice créé rejoint la liste perso. */
+    function creations(custom: object[] = []) {
+      const bodies: { id: string; body: Record<string, unknown> }[] = [];
+      server.use(
+        http.get(CUSTOM_URL, () => HttpResponse.json({ items: custom })),
+        http.put(`${CUSTOM_URL}:id/`, async ({ request, params }) => {
+          const body = (await request.json()) as Record<string, unknown>;
+          bodies.push({ id: String(params.id), body });
+          const created = exercise(String(params.id), String(body.name), {
+            category: body.category,
+            muscles: [],
+            equipment: [],
+            is_active: true,
+          });
+          custom.push(created);
+          return HttpResponse.json(created, { status: 201 });
+        }),
+      );
+      return bodies;
+    }
+
+    it("montre ses exercices actifs qui correspondent, à part du catalogue", async () => {
+      catalog({ "": { items: [bench], next_cursor: null } }, [sled, archived]);
+      const user = userEvent.setup();
+      renderWithQuery(<ExerciseLibrary />);
+
+      const mine = await screen.findByRole("list", { name: "Mes exercices" });
+      expect(within(mine).getAllByRole("listitem")).toHaveLength(1);
+      expect(mine).toHaveTextContent("Poussée de traîneau");
+      expect(screen.queryByText("Pompes lestées")).not.toBeInTheDocument();
+      expect(within(mine).getByRole("link", { name: /Poussée de traîneau/ })).toHaveAttribute(
+        "href",
+        `/exercices/${sled.id}`,
+      );
+
+      await user.type(screen.getByRole("searchbox", { name: "Rechercher un exercice" }), "squat");
+      await waitFor(() => {
+        expect(screen.queryByRole("list", { name: "Mes exercices" })).not.toBeInTheDocument();
+      });
+    });
+
+    it("crée un exercice depuis une recherche vide, puis le montre et y place le focus", async () => {
+      catalog({ "": { items: [], next_cursor: null } });
+      const bodies = creations();
+      const user = userEvent.setup();
+      renderWithQuery(<ExerciseLibrary />);
+
+      await user.type(
+        screen.getByRole("searchbox", { name: "Rechercher un exercice" }),
+        "Poussée de traîneau",
+      );
+      expect(await screen.findByText(NO_MATCH)).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Créer un exercice" }));
+
+      const form = screen.getByRole("form", { name: "Nouvel exercice" });
+      expect(within(form).getByRole("textbox", { name: "Nom" })).toHaveValue("Poussée de traîneau");
+      expect(within(form).getByRole("textbox", { name: "Nom" })).toHaveFocus();
+      await user.selectOptions(
+        within(form).getByRole("combobox", { name: /^À noter à chaque série/ }),
+        "weight_distance",
+      );
+      await user.selectOptions(within(form).getByRole("combobox", { name: "Catégorie" }), "legs");
+      await user.selectOptions(within(form).getByRole("combobox", { name: "Équipement" }), "1");
+      await user.click(within(form).getByRole("button", { name: "Créer l’exercice" }));
+
+      expect(await screen.findByRole("heading", { name: "Mes exercices" })).toHaveFocus();
+      expect(bodies).toEqual([
+        {
+          id: expect.stringMatching(UUID_V4) as string,
+          body: {
+            name: "Poussée de traîneau",
+            kind: "weight_distance",
+            category: "legs",
+            muscle_ids: [],
+            equipment_ids: [1],
+            is_active: true,
+          },
+        },
+      ]);
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Exercice « Poussée de traîneau » créé.",
+      );
+      expect(screen.getByRole("list", { name: "Mes exercices" })).toHaveTextContent(
+        "Poussée de traîneau",
+      );
+    });
+
+    it("en choix d'exercice, choisit directement celui qu'on vient de créer", async () => {
+      catalog({ "": { items: [bench], next_cursor: null } });
+      creations();
+      const onSelect = vi.fn();
+      const user = userEvent.setup();
+      renderWithQuery(<ExerciseLibrary onSelect={onSelect} />);
+
+      await user.click(screen.getByRole("button", { name: "Créer un exercice" }));
+      await user.type(screen.getByRole("textbox", { name: "Nom" }), "Gainage lesté");
+      await user.keyboard("{Enter}");
+
+      await waitFor(() => {
+        expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: "Gainage lesté" }));
+      });
+    });
+
+    it("exige un nom, annule en rendant le focus et annonce le plafond", async () => {
+      catalog({ "": { items: [bench], next_cursor: null } });
+      server.use(
+        http.put(`${CUSTOM_URL}:id/`, () =>
+          HttpResponse.json(
+            { errors: [{ loc: ["exercise_id"], type: "too_many" }] },
+            { status: 422 },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      renderWithQuery(<ExerciseLibrary />);
+
+      await user.click(screen.getByRole("button", { name: "Créer un exercice" }));
+      await user.click(screen.getByRole("button", { name: "Créer l’exercice" }));
+      const name = screen.getByRole("textbox", { name: "Nom" });
+      expect(name).toHaveFocus();
+      expect(name).toHaveAccessibleDescription(NAME_MISSING);
+
+      await user.type(name, "Gainage");
+      await user.click(screen.getByRole("button", { name: "Créer l’exercice" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(TOO_MANY);
+
+      await user.click(screen.getByRole("button", { name: "Annuler" }));
+      expect(screen.getByRole("button", { name: "Créer un exercice" })).toHaveFocus();
+    });
   });
 });

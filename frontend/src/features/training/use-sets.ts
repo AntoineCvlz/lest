@@ -20,7 +20,7 @@ import {
   type DeleteSetVariables,
   type SaveSetVariables,
 } from "./pending-sets";
-import { PROGRAMS_KEY, WORKOUTS_KEY } from "./query-keys";
+import { CUSTOM_EXERCISES_KEY, PROGRAMS_KEY, WORKOUTS_KEY } from "./query-keys";
 import {
   newId,
   ONGOING_KEY,
@@ -170,7 +170,7 @@ export function useDeleteSet(workoutId: string) {
  * en ligne.
  */
 export function isKeptForSession(queryClient: QueryClient, key: QueryKey): boolean {
-  if (key[0] === PROGRAMS_KEY[0]) return true;
+  if (key[0] === PROGRAMS_KEY[0] || key[0] === CUSTOM_EXERCISES_KEY[0]) return true;
   if (key[0] !== WORKOUTS_KEY[0]) return false;
   if (key[1] === "ongoing") return true;
   const ongoing = queryClient.getQueryData<Schemas["WorkoutOut"] | null>(ONGOING_KEY);
