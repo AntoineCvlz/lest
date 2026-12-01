@@ -59,6 +59,14 @@ class ProgramIn(Schema):
     name: Name
 
 
+class SaveAsRoutineIn(Schema):
+    """Nouvelle routine `day_id` (UUID du client, rejouable) du dossier `program_id`."""
+
+    program_id: ClientId
+    day_id: ClientId
+    name: Name
+
+
 class ProgramDayIn(Schema):
     program_id: ClientId
     name: Name
@@ -372,6 +380,33 @@ def update_routine(request: HttpRequest, workout_id: ClientId) -> ProgramDetailO
         raise ProblemError(
             409, "Séance faite hors routine, ou routine supprimée.", type_=NO_ROUTINE_TYPE
         ) from error
+    program = selectors.get_program(owner=owner, program_id=day.program_id)
+    if program is None:  # supprimé entre-temps
+        raise Http404
+    return _program_detail(program)
+
+
+@router.post(
+    "/workouts/{workout_id}/save-as-routine/",
+    response=ProgramDetailOut,
+    summary="Enregistrer une séance comme nouvelle routine",
+)
+def save_as_routine(
+    request: HttpRequest, workout_id: ClientId, payload: SaveAsRoutineIn
+) -> ProgramDetailOut:
+    owner = _writer(request)
+    try:
+        day = services.save_workout_as_routine(
+            owner=owner,
+            workout_id=workout_id,
+            program_id=payload.program_id,
+            day_id=payload.day_id,
+            name=payload.name,
+        )
+    except services.NotFoundError as error:
+        raise Http404 from error
+    except services.WriteConflictError as error:
+        raise _conflict() from error
     program = selectors.get_program(owner=owner, program_id=day.program_id)
     if program is None:  # supprimé entre-temps
         raise Http404

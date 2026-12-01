@@ -345,8 +345,8 @@ def copied_exercise_id(workout_id: UUID, program_exercise_id: UUID) -> UUID:
     return UUID(bytes=digest[:16], version=4)
 
 
-def _planned_row(one: ProgramSet) -> dict[str, Any]:
-    """Série prévue telle que recopiée dans la séance (JSON : décimaux en texte)."""
+def _planned_row(one: ProgramSet | Set) -> dict[str, Any]:
+    """Série prévue (ou faite) telle que recopiée dans la séance (JSON : décimaux en texte)."""
     return {
         "set_type": one.set_type,
         "weight_kg": None if one.weight_kg is None else str(one.weight_kg),
@@ -376,6 +376,25 @@ def _copied(workout: Workout, planned: ProgramExercise) -> WorkoutExercise:
     )
 
 
+def _copied_from_workout(workout: Workout, item: WorkoutExercise) -> WorkoutExercise:
+    """Exercice d'une séance copiée : ses séries faites deviennent les séries prévues."""
+    sets = sorted(item.sets.all(), key=lambda one: (one.position, str(one.pk)))
+    working = [one for one in sets if one.set_type in WORKING_TYPES]
+    reps = next((one.reps for one in working if one.reps is not None), None)
+    return WorkoutExercise(
+        id=copied_exercise_id(workout.pk, item.pk),
+        workout=workout,
+        exercise_id=item.exercise_id,
+        position=item.position,
+        planned_sets=[_planned_row(one) for one in sets] or item.planned_sets,
+        target_sets=len(working) if working and reps is not None else None,
+        target_reps=reps if working else None,
+        rest_seconds=item.rest_seconds,
+        superset=item.superset,
+        note=item.note,
+    )
+
+
 def put_workout(
     *,
     owner: User,
@@ -384,6 +403,7 @@ def put_workout(
     ended_at: datetime | None,
     program_day_id: UUID | None = None,
     details: dict[str, Any] | None = None,
+    copy_of_workout_id: UUID | None = None,
 ) -> tuple[Workout, bool]:
     """Crée ou remplace une séance de `owner`. Renvoie la séance et `True` si elle est créée.
 
@@ -397,10 +417,23 @@ def put_workout(
     `details` : nom, note, fréquence cardiaque, ressenti (ADR 0017), écrits seulement s'ils
     sont fournis. La file hors ligne renvoie la séance sans eux au démarrage et à la fin :
     elle ne doit pas effacer une note saisie entre-temps.
+
+    `copy_of_workout_id` : « Copier la séance », lu à la création seulement, comme
+    `program_day_id` : exercices, repos, superset, note et nom recopiés, les séries faites
+    devenant les séries prévues. Séance inconnue ou d'un autre compte : 422.
     """
+    source: Workout | None = None
 
     def parents() -> dict[str, Any]:
-        if program_day_id is None or Workout.objects.filter(pk=workout_id).exists():
+        nonlocal source
+        if Workout.objects.filter(pk=workout_id).exists():
+            return {}
+        if copy_of_workout_id is not None:
+            source = Workout.objects.filter(pk=copy_of_workout_id, owner=owner).first()
+            if source is None:
+                raise _unknown("copy_of_workout_id")
+            return {}
+        if program_day_id is None:
             return {}
         day = (
             ProgramDay.objects.select_for_update()
@@ -434,6 +467,14 @@ def put_workout(
                 for planned in ProgramExercise.objects.filter(
                     day_id=workout.program_day_id
                 ).prefetch_related("sets")
+            )
+        if created and source is not None:
+            if "name" not in (details or {}):
+                workout.name = source.name
+                workout.save(update_fields=["name", "updated_at"])
+            WorkoutExercise.objects.bulk_create(
+                _copied_from_workout(workout, item)
+                for item in source.exercises.prefetch_related("sets")
             )
     return workout, created
 
@@ -829,6 +870,70 @@ def update_routine_from_workout(*, owner: User, workout_id: UUID) -> ProgramDay:
             ]
             if rows:
                 _replace_planned_sets(planned, rows)
+    return day
+
+
+def save_workout_as_routine(
+    *, owner: User, workout_id: UUID, program_id: UUID, day_id: UUID, name: str
+) -> ProgramDay:
+    """« Enregistrer comme routine » : une nouvelle routine `day_id` du dossier `program_id`,
+    à la suite, avec les exercices de la séance (20 par routine au plus) et ses séries faites comme
+    séries prévues (ou ses séries prévues, pour un exercice sans série faite). Rejouable :
+    mêmes identifiants (`copied_exercise_id`), rien en double. Lève `NotFoundError` pour une
+    séance inconnue ou d'un autre compte ; un dossier d'un autre compte est refusé (422)."""
+    with transaction.atomic():
+        workout = Workout.objects.filter(pk=workout_id, owner=owner).first()
+        if workout is None:
+            raise NotFoundError
+        positions = ProgramDay.objects.filter(program_id=program_id, program__owner=owner)
+        existing = positions.filter(pk=day_id).first()
+        day, _ = put_program_day(
+            owner=owner,
+            day_id=day_id,
+            program_id=program_id,
+            name=name,
+            position=(
+                existing.position
+                if existing
+                else max((one.position for one in positions), default=-1) + 1
+            ),
+        )
+        items = workout.exercises.prefetch_related("sets").order_by("position", "created_at")
+        next_position = max((one.position for one in day.exercises.all()), default=-1) + 1
+        for item in items:
+            planned_id = copied_exercise_id(day.pk, item.pk)
+            # Plafond de la routine (une routine existante peut déjà en avoir) : comme
+            # « Mettre à jour la routine », les exercices en trop ne sont pas ajoutés.
+            if (
+                not day.exercises.filter(pk=planned_id).exists()
+                and day.exercises.count() >= MAX_EXERCISES_PER_DAY
+            ):
+                break
+            planned, created = ProgramExercise.objects.get_or_create(
+                id=planned_id,
+                defaults={
+                    "day": day,
+                    "exercise_id": item.exercise_id,
+                    "position": next_position,
+                    "rest_seconds": item.rest_seconds,
+                    "superset": item.superset,
+                    "note": item.note,
+                },
+            )
+            if not created:
+                continue
+            next_position += 1
+            done = sorted(item.sets.all(), key=lambda one: (one.position, str(one.pk)))
+            rows = [
+                {column: getattr(one, column) for column in ("set_type", *MEASURES)} for one in done
+            ] or [
+                {
+                    "set_type": row["set_type"],
+                    **{column: row.get(column) for column in MEASURES},
+                }
+                for row in item.planned_sets
+            ]
+            _replace_planned_sets(planned, rows)
     return day
 
 
