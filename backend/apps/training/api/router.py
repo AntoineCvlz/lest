@@ -16,7 +16,7 @@ from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404, HttpRequest
 from django.utils import timezone
 from ninja import Field, Query, Router, Schema, Status
-from pydantic import UUID4, AfterValidator, AwareDatetime, StringConstraints
+from pydantic import UUID4, AfterValidator, AwareDatetime, StringConstraints, model_validator
 
 from apps.accounts.models import User
 from apps.training import selectors, services
@@ -88,6 +88,8 @@ class WorkoutIn(Schema):
     ended_at: Moment | None = None
     # Séance type suivie : ses exercices et cibles sont recopiés à la création seulement.
     program_day_id: ClientId | None = None
+    # « Copier la séance » : une séance passée recopiée à la création (l'un ou l'autre).
+    copy_of_workout_id: ClientId | None = None
     name: (
         Annotated[
             str,
@@ -101,6 +103,12 @@ class WorkoutIn(Schema):
         default=None, strict=True, ge=MIN_HEART_RATE, le=MAX_HEART_RATE
     )
     feeling: int | None = Field(default=None, strict=True, ge=MIN_FEELING, le=MAX_FEELING)
+
+    @model_validator(mode="after")
+    def one_source(self) -> "WorkoutIn":
+        if self.program_day_id is not None and self.copy_of_workout_id is not None:
+            raise ValueError("Une séance suit une routine ou copie une séance, pas les deux.")
+        return self
 
     def details(self) -> dict[str, object]:
         fields = ("name", "note", "avg_heart_rate", "feeling")
@@ -607,6 +615,7 @@ def write_workout(
             ended_at=payload.ended_at,
             program_day_id=payload.program_day_id,
             details=payload.details(),
+            copy_of_workout_id=payload.copy_of_workout_id,
         )
     except services.NotFoundError as error:
         raise Http404 from error

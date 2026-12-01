@@ -1,7 +1,8 @@
 "use client";
 
 import { onlineManager } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { TextLink } from "@/features/auth/text-link";
 import { PendingWrites } from "@/features/offline/pending-writes";
@@ -12,8 +13,10 @@ import { Button } from "@/shared/ui/button";
 
 import { ExerciseCard } from "./exercise-card";
 import { ExerciseLibrary } from "./exercise-library";
+import type { ExerciseActions } from "./exercise-menu";
 import { RestNotificationToggle, RestTimer } from "./rest-timer";
 import { RoutineUpdate } from "./routine-update";
+import { SessionStats } from "./session-stats";
 import { usePrograms } from "./use-programs";
 import { useRestTimer } from "./use-rest-timer";
 import { WorkoutHistory } from "./workout-history";
@@ -21,9 +24,13 @@ import {
   useAddExercise,
   useFinishWorkout,
   useOngoingWorkout,
+  useRemoveExercise,
   useStartWorkout,
+  useUpdateExercises,
   useWorkout,
 } from "./use-workout";
+
+type Item = Schemas["WorkoutExerciseDetailOut"];
 
 export const WORKOUT_UNAVAILABLE = "Séance indisponible. Réessayez dans un instant.";
 export const FINISHED = "Séance terminée et enregistrée.";
@@ -48,7 +55,12 @@ function OngoingWorkout({
   const workout = useWorkout(ongoing.id);
   const add = useAddExercise(workout.data);
   const finish = useFinishWorkout();
+  const update = useUpdateExercises();
+  const removeExercise = useRemoveExercise();
   const [picking, setPicking] = useState(false);
+  // Exercice à remplacer : le choix d'un exercice le remplace au lieu d'en ajouter un.
+  const [replacing, setReplacing] = useState<Item | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
   // Annonce de la dernière saisie (série validée, record, refus d'un champ).
   const [announce, setAnnounce] = useState("");
@@ -58,19 +70,88 @@ function OngoingWorkout({
   // Écran allumé pendant toute la séance (CLAUDE.md, usage en salle).
   useWakeLock(true);
   const system = profile.data?.unit_system ?? "metric";
-  const exercises = workout.data?.exercises ?? [];
+  const exercises = (workout.data?.exercises ?? []).toSorted((a, b) => a.position - b.position);
+  const defaultRest = profile.data?.default_rest_seconds;
+
+  function say(text: string) {
+    setAnnounce("");
+    setAnnounce(text);
+  }
+
+  /** Échange deux exercices voisins ; places renumérotées 0..n-1 (envoyées complètes). */
+  function swap(index: number, other: number) {
+    const order = [...exercises];
+    const [a, b] = [order[index], order[other]];
+    if (!a || !b) return;
+    order[index] = b;
+    order[other] = a;
+    update.mutate(
+      ...order
+        .map((item, position) => ({ ...item, position }))
+        .filter((item, position) => exercises[position]?.id !== item.id),
+    );
+  }
+
+  function actionsFor(item: Item, index: number): ExerciseActions {
+    const next = exercises[index + 1];
+    const groups = exercises.map((one) => one.superset ?? 0);
+    return {
+      update: (change) => {
+        update.patch(item, change);
+      },
+      moveUp:
+        index > 0
+          ? () => {
+              swap(index, index - 1);
+            }
+          : undefined,
+      moveDown: next
+        ? () => {
+            swap(index, index + 1);
+          }
+        : undefined,
+      toggleSuperset:
+        item.superset !== null || next
+          ? () => {
+              if (item.superset !== null) {
+                update.mutate({ ...item, superset: null });
+                return;
+              }
+              if (!next) return;
+              const group = next.superset ?? Math.max(0, ...groups) + 1;
+              update.mutate(
+                { ...item, superset: group },
+                ...(next.superset === null ? [{ ...next, superset: group }] : []),
+              );
+            }
+          : undefined,
+      replace: () => {
+        setReplacing(item);
+        setPicking(true);
+      },
+      remove: () => {
+        flushSync(() => {
+          removeExercise.mutate(item);
+          say(`${item.exercise_name} retiré de la séance.`);
+        });
+        addButton.current?.focus();
+      },
+    };
+  }
 
   if (picking) {
+    const title = replacing ? `Remplacer ${replacing.exercise_name}` : "Ajouter un exercice";
     return (
       <section aria-labelledby="ajout" className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
           <h2 id="ajout" className="text-xl font-bold">
-            Ajouter un exercice
+            {title}
           </h2>
           <Button
             variant="ghost"
             onClick={() => {
               setPicking(false);
+              setReplacing(null);
             }}
           >
             Annuler
@@ -78,9 +159,30 @@ function OngoingWorkout({
         </div>
         <ExerciseLibrary
           onSelect={(exercise) => {
-            // En file (ADR 0015) : la carte de l'exercice s'ajoute tout de suite.
-            add.mutate(exercise);
             setPicking(false);
+            setReplacing(null);
+            if (!replacing) {
+              // En file (ADR 0015) : la carte de l'exercice s'ajoute tout de suite.
+              add.mutate(exercise);
+              return;
+            }
+            // Séries déjà faites : elles se notent comme l'exercice d'origine (API, 422).
+            if (replacing.sets.length > 0 && exercise.kind !== replacing.exercise_kind) {
+              say(
+                `Remplacement impossible : ${exercise.name} ne se note pas comme ${replacing.exercise_name}, dont des séries sont faites.`,
+              );
+              return;
+            }
+            update.mutate({
+              ...replacing,
+              exercise_id: exercise.id,
+              exercise_name: exercise.name,
+              exercise_name_language: exercise.name_language,
+              exercise_category: exercise.category,
+              exercise_kind: exercise.kind,
+              exercise_image: exercise.image,
+            });
+            say(`${replacing.exercise_name} remplacé par ${exercise.name}.`);
           }}
         />
       </section>
@@ -90,6 +192,7 @@ function OngoingWorkout({
   return (
     <div className="flex flex-col gap-6">
       <p className="text-ink-muted">Commencée à {TIME.format(new Date(ongoing.started_at))}</p>
+      {workout.data && <SessionStats workout={workout.data} system={system} />}
       {timer.remaining !== null && <RestNotificationToggle />}
       <p role="status" className="text-ink-muted empty:hidden">
         {workout.isPending ? "Chargement de la séance…" : ""}
@@ -103,7 +206,7 @@ function OngoingWorkout({
           <p>Ajoutez un premier exercice pour commencer.</p>
         ) : (
           <div className="flex flex-col gap-4">
-            {exercises.map((item) => (
+            {exercises.map((item, index) => (
               <ExerciseCard
                 key={item.id}
                 workoutId={ongoing.id}
@@ -111,11 +214,14 @@ function OngoingWorkout({
                 system={system}
                 timer={timer}
                 onAnnounce={setAnnounce}
+                defaultRest={defaultRest}
+                actions={actionsFor(item, index)}
               />
             ))}
           </div>
         ))}
       <Button
+        ref={addButton}
         size="lg"
         block
         disabled={!workout.isSuccess}

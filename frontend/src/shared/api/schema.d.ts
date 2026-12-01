@@ -675,6 +675,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workouts/{workout_id}/save-as-routine/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enregistrer une séance comme nouvelle routine */
+        post: operations["apps_training_api_programs_save_as_routine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workouts/{workout_id}/update-routine/": {
         parameters: {
             query?: never;
@@ -1490,6 +1507,24 @@ export interface components {
             value: number;
         };
         /**
+         * SaveAsRoutineIn
+         * @description Nouvelle routine `day_id` (UUID du client, rejouable) du dossier `program_id`.
+         */
+        SaveAsRoutineIn: {
+            /**
+             * Day Id
+             * Format: uuid4
+             */
+            day_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Program Id
+             * Format: uuid4
+             */
+            program_id: string;
+        };
+        /**
          * SetIn
          * @description Une série : seules les mesures du type de l'exercice (ADR 0017), les autres absentes.
          */
@@ -1844,6 +1879,8 @@ export interface components {
         WorkoutIn: {
             /** Avg Heart Rate */
             avg_heart_rate?: number | null;
+            /** Copy Of Workout Id */
+            copy_of_workout_id?: string | null;
             /** Ended At */
             ended_at?: string | null;
             /** Feeling */
@@ -3354,6 +3391,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    apps_training_api_programs_save_as_routine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workout_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAsRoutineIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDetailOut"];
+                };
             };
         };
     };

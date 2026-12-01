@@ -2238,6 +2238,34 @@
         "title": "RecordOut",
         "type": "object"
       },
+      "SaveAsRoutineIn": {
+        "description": "Nouvelle routine `day_id` (UUID du client, rejouable) du dossier `program_id`.",
+        "properties": {
+          "day_id": {
+            "format": "uuid4",
+            "title": "Day Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "program_id": {
+            "format": "uuid4",
+            "title": "Program Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id",
+          "day_id",
+          "name"
+        ],
+        "title": "SaveAsRoutineIn",
+        "type": "object"
+      },
       "SetIn": {
         "description": "Une série : seules les mesures du type de l'exercice (ADR 0017), les autres absentes.",
         "properties": {
@@ -3354,6 +3382,18 @@
               }
             ],
             "title": "Avg Heart Rate"
+          },
+          "copy_of_workout_id": {
+            "anyOf": [
+              {
+                "format": "uuid4",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Of Workout Id"
           },
           "ended_at": {
             "anyOf": [
@@ -6221,6 +6261,54 @@
         "summary": "Créer ou remplacer une séance",
         "tags": [
           "training"
+        ]
+      }
+    },
+    "/api/v1/workouts/{workout_id}/save-as-routine/": {
+      "post": {
+        "operationId": "apps_training_api_programs_save_as_routine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout_id",
+            "required": true,
+            "schema": {
+              "format": "uuid4",
+              "title": "Workout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAsRoutineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerJWTAuth": []
+          }
+        ],
+        "summary": "Enregistrer une séance comme nouvelle routine",
+        "tags": [
+          "programs"
         ]
       }
     },
