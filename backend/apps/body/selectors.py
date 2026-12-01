@@ -10,6 +10,7 @@ from uuid import UUID
 from apps.accounts.models import User
 from apps.body import photos
 from apps.body.models import BodyMeasurement, BodyWeight, ProgressPhoto
+from common.export import write_stamps
 
 # Moyenne mobile : le jour et les 6 précédents.
 TREND_DAYS = 7
@@ -65,7 +66,12 @@ def list_measurements(*, owner: User, start: date, end: date) -> list[Measuremen
 def export_measurements(*, owner: User) -> list[dict[str, Any]]:
     """Mensurations de `owner` en clair, pour l'export RGPD."""
     return [
-        {"date": row.date.isoformat(), "site": row.site, "length_m": float(row.length_m)}
+        {
+            "date": row.date.isoformat(),
+            "site": row.site,
+            "length_m": float(row.length_m),
+            **write_stamps(row),
+        }
         for row in BodyMeasurement.objects.filter(owner=owner)
         if row.length_m is not None
     ]
@@ -74,7 +80,7 @@ def export_measurements(*, owner: User) -> list[dict[str, Any]]:
 def export_weights(*, owner: User) -> list[dict[str, Any]]:
     """Pesées de `owner` en clair, pour l'export RGPD."""
     return [
-        {"date": row.date.isoformat(), "weight_kg": float(row.weight_kg)}
+        {"date": row.date.isoformat(), "weight_kg": float(row.weight_kg), **write_stamps(row)}
         for row in BodyWeight.objects.filter(owner=owner)
         if row.weight_kg is not None
     ]
@@ -124,7 +130,7 @@ def photo_archive_entries(*, owner: User) -> list[tuple[str, str]]:
 def export_photos(*, owner: User) -> list[dict[str, Any]]:
     """Métadonnées des photos de `owner` pour l'export RGPD (images : archive dédiée, ADR 0008)."""
     return [
-        {"id": str(row.id), "date": row.date.isoformat(), "pose": row.pose}
+        {"id": str(row.id), "date": row.date.isoformat(), "pose": row.pose, **write_stamps(row)}
         for row in ProgressPhoto.objects.filter(owner=owner)
     ]
 

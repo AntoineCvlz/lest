@@ -22,6 +22,7 @@ from apps.accounts.tests.factories import TEST_PASSWORD, make_verified_user
 from apps.body import photos, services
 from apps.body.models import ProgressPhoto
 from apps.body.tasks import ORPHAN_AGE_SECONDS, clear_orphan_photos
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -284,7 +285,7 @@ def test_photos_are_exported_and_their_files_deleted_with_the_account(
     photo_id = uuid4()
     me.put(photo_id, jpeg())
 
-    assert export_account(me.user)["progress_photos"] == [
+    assert without_stamps(export_account(me.user)["progress_photos"]) == [
         {"id": str(photo_id), "date": "2026-10-01", "pose": "front"}
     ]
     with django_capture_on_commit_callbacks(execute=True):

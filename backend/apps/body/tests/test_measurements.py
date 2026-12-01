@@ -16,6 +16,7 @@ from apps.accounts.tests.factories import TEST_PASSWORD, make_verified_user
 from apps.body import selectors, services
 from apps.body.api.router import SiteName
 from apps.body.models import BodyMeasurement, Site
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -156,7 +157,7 @@ def test_measurements_are_exported_and_deleted_with_the_account() -> None:
     user = make_verified_user()
     services.put_measurement(owner=user, day=DAY, site=Site.CALF, length_m=Decimal("0.4"))
 
-    assert export_account(user)["body_measurements"] == [
+    assert without_stamps(export_account(user)["body_measurements"]) == [
         {"date": "2026-10-01", "site": "calf", "length_m": 0.4}
     ]
     delete_account(user=user, password=TEST_PASSWORD)

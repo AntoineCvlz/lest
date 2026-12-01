@@ -15,6 +15,7 @@ from apps.accounts.models import User
 from apps.body.selectors import latest_weight
 from apps.nutrition import targets as calc
 from apps.nutrition.models import Food, JournalEntry, NutritionTarget, WaterIntake
+from common.export import write_stamps
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,9 @@ def export_custom_foods(*, owner: User) -> list[dict[str, Any]]:
             "carbs_100g": number(food.carbs_100g),
             "fat_100g": number(food.fat_100g),
             "serving_g": number(food.serving_g),
+            # Aliment perso retiré : gardé pour l'historique, plus proposé à la saisie.
+            "is_active": food.is_active,
+            **write_stamps(food),
         }
         for food in Food.objects.filter(owner=owner)
     ]
@@ -200,14 +204,15 @@ def export_journal(*, owner: User) -> list[dict[str, Any]]:
             "protein_g": float(view.protein),
             "carbs_g": float(view.carbs),
             "fat_g": float(view.fat),
+            **write_stamps(entry),
         }
-        for view in (_view(e) for e in JournalEntry.objects.filter(owner=owner))
+        for entry, view in ((e, _view(e)) for e in JournalEntry.objects.filter(owner=owner))
     ]
 
 
 def export_water(*, owner: User) -> list[dict[str, Any]]:
     return [
-        {"date": row.date.isoformat(), "ml": int(row.ml or 0)}
+        {"date": row.date.isoformat(), "ml": int(row.ml or 0), **write_stamps(row)}
         for row in WaterIntake.objects.filter(owner=owner)
     ]
 
@@ -294,4 +299,6 @@ def targets_view(*, owner: User) -> TargetsView:
 def export_targets(*, owner: User) -> dict[str, Any] | None:
     """Objectifs de `owner` en clair, pour l'export RGPD."""
     view = targets_view(owner=owner)
-    return view.inputs
+    if view.inputs is None:
+        return None
+    return {**view.inputs, **write_stamps(NutritionTarget.objects.get(owner=owner))}

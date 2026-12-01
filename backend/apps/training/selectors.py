@@ -1,6 +1,7 @@
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
@@ -20,6 +21,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncWeek
 from django.utils import timezone
 
 from apps.accounts.models import User
+from common.export import write_stamps
 from common.pagination import Page, paginate
 
 from .cardio import LEST_PREFIX
@@ -39,6 +41,8 @@ from .models import (
 
 # Recherche : quelques mots, chacun présent dans le nom (sans accents ni casse).
 MAX_SEARCH_TERMS = 5
+
+logger = logging.getLogger(__name__)
 
 
 def search_exercises(
@@ -112,6 +116,7 @@ def export_custom_exercises(*, owner: User) -> list[dict[str, Any]]:
             "secondary_muscles": [muscle.name for muscle in exercise.secondary_muscles.all()],
             "equipment": [item.name for item in exercise.equipment.all()],
             "is_active": exercise.is_active,
+            **write_stamps(exercise),
         }
         for exercise in list_custom_exercises(owner=owner)
     ]
@@ -295,6 +300,51 @@ def _number(value: Decimal | None) -> float | None:
     return float(value) if value is not None else None
 
 
+def _planned_export(row: object) -> dict[str, Any] | None:
+    """Série prévue recopiée dans la séance (JSON, décimaux en texte), au format des séries de
+    l'export : toutes les colonnes, nombres en clair, rien d'inventé. `None` pour une ligne
+    illisible (jamais un 500 qui priverait la personne de tout son export)."""
+    if not isinstance(row, dict):
+        return None
+    decimals = {key: row.get(key) for key in ("weight_kg", "distance_m")}
+    try:
+        numbers = {
+            key: None if value is None else Decimal(str(value)) for key, value in decimals.items()
+        }
+    except InvalidOperation:
+        return None
+    if any(value is not None and not value.is_finite() for value in numbers.values()):
+        return None
+    whole = {key: row.get(key) for key in ("reps", "duration_s")}
+    set_type = row.get("set_type")
+    if any(value is not None and type(value) is not int for value in whole.values()) or not (
+        set_type is None or isinstance(set_type, str)
+    ):
+        return None
+    return {
+        "set_type": set_type,
+        "weight_kg": _number(numbers["weight_kg"]),
+        "reps": whole["reps"],
+        "duration_s": whole["duration_s"],
+        "distance_m": _number(numbers["distance_m"]),
+    }
+
+
+def _followed_day(workout: Workout, owner: User) -> dict[str, str | None]:
+    day = workout.program_day
+    if day is None or day.program.owner_id != owner.pk:
+        return {"program": None, "program_day": None}
+    return {"program": day.program.name, "program_day": day.name}
+
+
+def _planned_sets_export(rows: object) -> list[dict[str, Any]]:
+    exported = [_planned_export(row) for row in rows] if isinstance(rows, list) else [None]
+    if None in exported:
+        # Message fixe : jamais la valeur (donnée de santé).
+        logger.warning("Série prévue illisible, omise de l'export")
+    return [row for row in exported if row is not None]
+
+
 def export_records(*, owner: User) -> list[dict[str, Any]]:
     """Records de `owner` pour l'export RGPD (dérivés de ses séries)."""
     return [
@@ -339,6 +389,7 @@ def export_programs(*, owner: User) -> list[dict[str, Any]]:
     return [
         {
             "name": program.name,
+            **write_stamps(program),
             "days": [
                 {
                     "name": day.name,
@@ -372,10 +423,16 @@ def export_programs(*, owner: User) -> list[dict[str, Any]]:
 def export_workouts(*, owner: User) -> list[dict[str, Any]]:
     """Séances de `owner` pour l'export RGPD : dates, exercices (nom du catalogue) et séries,
     sans identifiants internes."""
-    workouts = Workout.objects.filter(owner=owner).prefetch_related(
-        Prefetch(
-            "exercises",
-            queryset=WorkoutExercise.objects.select_related("exercise").prefetch_related("sets"),
+    workouts = (
+        Workout.objects.filter(owner=owner)
+        .select_related("program_day__program")
+        .prefetch_related(
+            Prefetch(
+                "exercises",
+                queryset=WorkoutExercise.objects.select_related("exercise").prefetch_related(
+                    "sets"
+                ),
+            )
         )
     )
     return [
@@ -387,6 +444,10 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
             "note": workout.note,
             "avg_heart_rate": _whole(workout.avg_heart_rate),
             "feeling": _whole(workout.feeling),
+            **write_stamps(workout),
+            # Programme et séance type suivis, tant qu'ils existent (la séance leur survit) :
+            # leurs noms actuels. Propriétaire revérifié (défense en profondeur).
+            **_followed_day(workout, owner),
             "exercises": [
                 {
                     "exercise": item.exercise.name,
@@ -396,6 +457,8 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
                     # Cible recopiée du programme : seule trace une fois le programme supprimé.
                     "target_sets": item.target_sets,
                     "target_reps": item.target_reps,
+                    "planned_sets": _planned_sets_export(item.planned_sets),
+                    **write_stamps(item),
                     "sets": [
                         {
                             "set_type": one.set_type,
@@ -405,6 +468,7 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
                             "distance_m": _number(one.distance_m),
                             "rpe": _number(one.rpe),
                             "performed_at": one.performed_at.isoformat(),
+                            **write_stamps(one),
                         }
                         for one in item.sets.all()
                     ],

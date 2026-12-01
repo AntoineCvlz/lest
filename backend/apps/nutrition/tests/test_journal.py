@@ -21,6 +21,7 @@ from apps.nutrition import selectors, services
 from apps.nutrition.api.router import MealName
 from apps.nutrition.models import Food, FoodSource, JournalEntry, Meal, WaterIntake
 from common.fields import TEXT_BLOCK
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -242,7 +243,7 @@ def test_journal_and_water_are_exported_and_deleted_with_the_account() -> None:
     eat(user, shared_food(), grams="100", meal=Meal.BREAKFAST)
     services.put_water(owner=user, day=DAY, ml=750)
 
-    exported = export_account(user)
+    exported = without_stamps(export_account(user))
 
     assert exported["food_journal"] == [
         {

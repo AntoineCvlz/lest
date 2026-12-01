@@ -19,6 +19,7 @@ from apps.training.selectors import (
     export_records,
     export_workouts,
 )
+from common.export import write_stamps
 
 from .models import OneRepMaxFormula, Profile, User
 
@@ -110,6 +111,7 @@ def export_account(user: User) -> dict[str, Any]:
                 "one_rm_formula": profile.one_rm_formula,
                 "default_rest_seconds": profile.default_rest_seconds,
                 "onboarded_at": profile.onboarded_at.isoformat(),
+                **write_stamps(profile),
             }
             if profile
             else None
