@@ -164,3 +164,19 @@ def test_saving_as_routine_stays_within_the_account(alice: Athlete, bench: Exerc
     )
     assert refused.status_code == 422
     assert refused.json()["errors"] == [{"loc": ["program_id"], "type": "unknown"}]
+
+
+def test_saving_into_a_full_routine_adds_no_exercise(
+    alice: Athlete, bench: Exercise, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(services, "MAX_EXERCISES_PER_DAY", 1)
+    folder, day_id = program(alice), uuid4()
+    first = done_workout(alice, bench)
+    body = {"program_id": str(folder), "day_id": str(day_id), "name": "Poussée A"}
+    assert post(alice, f"/workouts/{first}/save-as-routine/", body).status_code == 200
+
+    # Même routine visée depuis une autre séance : déjà pleine, rien n'est ajouté.
+    second = done_workout(alice, make_exercise(name="Squat"))
+    assert post(alice, f"/workouts/{second}/save-as-routine/", body).status_code == 200
+
+    assert ProgramExercise.objects.filter(day_id=day_id).count() == 1

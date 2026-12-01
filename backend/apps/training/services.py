@@ -877,7 +877,7 @@ def save_workout_as_routine(
     *, owner: User, workout_id: UUID, program_id: UUID, day_id: UUID, name: str
 ) -> ProgramDay:
     """« Enregistrer comme routine » : une nouvelle routine `day_id` du dossier `program_id`,
-    à la suite, avec les exercices de la séance (20 au plus) et ses séries faites comme
+    à la suite, avec les exercices de la séance (20 par routine au plus) et ses séries faites comme
     séries prévues (ou ses séries prévues, pour un exercice sans série faite). Rejouable :
     mêmes identifiants (`copied_exercise_id`), rien en double. Lève `NotFoundError` pour une
     séance inconnue ou d'un autre compte ; un dossier d'un autre compte est refusé (422)."""
@@ -899,13 +899,22 @@ def save_workout_as_routine(
             ),
         )
         items = workout.exercises.prefetch_related("sets").order_by("position", "created_at")
-        for position, item in enumerate(items[:MAX_EXERCISES_PER_DAY]):
+        next_position = max((one.position for one in day.exercises.all()), default=-1) + 1
+        for item in items:
+            planned_id = copied_exercise_id(day.pk, item.pk)
+            # Plafond de la routine (une routine existante peut déjà en avoir) : comme
+            # « Mettre à jour la routine », les exercices en trop ne sont pas ajoutés.
+            if (
+                not day.exercises.filter(pk=planned_id).exists()
+                and day.exercises.count() >= MAX_EXERCISES_PER_DAY
+            ):
+                break
             planned, created = ProgramExercise.objects.get_or_create(
-                id=copied_exercise_id(day.pk, item.pk),
+                id=planned_id,
                 defaults={
                     "day": day,
                     "exercise_id": item.exercise_id,
-                    "position": position,
+                    "position": next_position,
                     "rest_seconds": item.rest_seconds,
                     "superset": item.superset,
                     "note": item.note,
@@ -913,6 +922,7 @@ def save_workout_as_routine(
             )
             if not created:
                 continue
+            next_position += 1
             done = sorted(item.sets.all(), key=lambda one: (one.position, str(one.pk)))
             rows = [
                 {column: getattr(one, column) for column in ("set_type", *MEASURES)} for one in done
