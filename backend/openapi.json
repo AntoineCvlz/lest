@@ -572,6 +572,58 @@
         "title": "ExerciseFiltersOut",
         "type": "object"
       },
+      "ExerciseHistoryOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSessionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ExerciseHistoryOut",
+        "type": "object"
+      },
+      "ExerciseHistoryQuery": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 30,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "ExerciseHistoryQuery",
+        "type": "object"
+      },
       "ExerciseOut": {
         "properties": {
           "category": {
@@ -780,6 +832,73 @@
           "history"
         ],
         "title": "ExerciseRecordsOut",
+        "type": "object"
+      },
+      "ExerciseSessionOut": {
+        "description": "Une séance où figure l'exercice, avec ses séries de cet exercice seulement.",
+        "properties": {
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/SetOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "workout_id": {
+            "format": "uuid",
+            "title": "Workout Id",
+            "type": "string"
+          },
+          "workout_name": {
+            "title": "Workout Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workout_id",
+          "workout_name",
+          "started_at",
+          "sets"
+        ],
+        "title": "ExerciseSessionOut",
+        "type": "object"
+      },
+      "ExerciseSetsOut": {
+        "properties": {
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_language": {
+            "title": "Name Language",
+            "type": "string"
+          },
+          "sets": {
+            "title": "Sets",
+            "type": "integer"
+          },
+          "workouts": {
+            "title": "Workouts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "name",
+          "name_language",
+          "sets",
+          "workouts"
+        ],
+        "title": "ExerciseSetsOut",
         "type": "object"
       },
       "FoodOut": {
@@ -1082,6 +1201,24 @@
           "length_m"
         ],
         "title": "MeasurementOut",
+        "type": "object"
+      },
+      "MuscleSetsOut": {
+        "properties": {
+          "muscle": {
+            "title": "Muscle",
+            "type": "string"
+          },
+          "sets": {
+            "title": "Sets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "muscle",
+          "sets"
+        ],
+        "title": "MuscleSetsOut",
         "type": "object"
       },
       "MuscleWeekOut": {
@@ -2404,6 +2541,45 @@
         "title": "SetOut",
         "type": "object"
       },
+      "StatsWeekOut": {
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "integer"
+          },
+          "reps": {
+            "title": "Reps",
+            "type": "integer"
+          },
+          "sets": {
+            "title": "Sets",
+            "type": "integer"
+          },
+          "volume_kg": {
+            "title": "Volume Kg",
+            "type": "number"
+          },
+          "week": {
+            "format": "date",
+            "title": "Week",
+            "type": "string"
+          },
+          "workouts": {
+            "title": "Workouts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "workouts",
+          "duration_s",
+          "sets",
+          "reps",
+          "volume_kg"
+        ],
+        "title": "StatsWeekOut",
+        "type": "object"
+      },
       "TargetsIn": {
         "properties": {
           "activity": {
@@ -2658,6 +2834,52 @@
           "fat"
         ],
         "title": "TotalsOut",
+        "type": "object"
+      },
+      "TrainingStatsOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseSetsOut"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "muscles": {
+            "items": {
+              "$ref": "#/components/schemas/MuscleSetsOut"
+            },
+            "title": "Muscles",
+            "type": "array"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/StatsWeekOut"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "days",
+          "muscles",
+          "exercises",
+          "records"
+        ],
+        "title": "TrainingStatsOut",
         "type": "object"
       },
       "TrainingWeekOut": {
@@ -4298,6 +4520,72 @@
         ]
       }
     },
+    "/api/v1/exercises/{exercise_id}/history/": {
+      "get": {
+        "operationId": "apps_training_api_router_read_exercise_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseHistoryOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerJWTAuth": []
+          }
+        ],
+        "summary": "Séances faites avec cet exercice, les plus récentes d'abord",
+        "tags": [
+          "training"
+        ]
+      }
+    },
     "/api/v1/exercises/{exercise_id}/last-sets/": {
       "get": {
         "operationId": "apps_training_api_router_read_last_sets",
@@ -4680,6 +4968,68 @@
           }
         ],
         "summary": "Tableau de bord",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/training/": {
+      "get": {
+        "operationId": "apps_insights_api_router_training_stats",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingStatsOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerJWTAuth": []
+          }
+        ],
+        "summary": "Statistiques d'entraînement",
         "tags": [
           "insights"
         ]
