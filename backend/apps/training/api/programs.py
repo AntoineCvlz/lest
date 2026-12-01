@@ -10,7 +10,7 @@ from django.http import Http404, HttpRequest
 from ninja import Field, Router, Schema, Status
 from pydantic import AfterValidator, StringConstraints
 
-from apps.training import selectors, services
+from apps.training import library, selectors, services
 from apps.training.api.router import (
     MAX_POSITION,
     CategoryName,
@@ -57,6 +57,36 @@ Name = Annotated[
 
 class ProgramIn(Schema):
     name: Name
+
+
+class LibraryExerciseOut(Schema):
+    exercise_id: UUID
+    name: str
+    name_language: str
+    category: CategoryName
+    image: ImageOut | None
+    sets: int
+    reps: int
+
+
+class LibraryDayOut(Schema):
+    name: str
+    exercises: list[LibraryExerciseOut]
+
+
+class LibraryRoutineOut(Schema):
+    key: str
+    name: str
+    level: str
+    days_per_week: int
+    description: str
+    days: list[LibraryDayOut]
+
+
+class SaveLibraryRoutineIn(Schema):
+    """Nouveau dossier (UUID du client, rejouable) où recopier le programme."""
+
+    program_id: ClientId
 
 
 class SaveAsRoutineIn(Schema):
@@ -411,3 +441,62 @@ def save_as_routine(
     if program is None:  # supprimé entre-temps
         raise Http404
     return _program_detail(program)
+
+
+@router.get(
+    "/routine-library/",
+    response=list[LibraryRoutineOut],
+    summary="Programmes prêts à l'emploi",
+)
+def list_library(request: HttpRequest) -> list[LibraryRoutineOut]:
+    catalog = selectors.library_exercises(library.SOURCE_IDS)
+    return [
+        LibraryRoutineOut(
+            key=routine.key,
+            name=routine.name,
+            level=routine.level,
+            days_per_week=routine.days_per_week,
+            description=routine.description,
+            days=[
+                LibraryDayOut(
+                    name=day.name,
+                    exercises=[
+                        LibraryExerciseOut(
+                            exercise_id=exercise.pk,
+                            name=exercise.name,
+                            name_language=exercise.name_language,
+                            category=exercise.category,  # type: ignore[arg-type]  # contrainte en base
+                            image=_main_image(exercise),
+                            sets=planned.sets,
+                            reps=planned.reps,
+                        )
+                        for planned in day.exercises
+                        if (exercise := catalog.get(planned.source_id)) is not None
+                    ],
+                )
+                for day in routine.days
+            ],
+        )
+        for routine in library.LIBRARY
+    ]
+
+
+@router.post(
+    "/routine-library/{key}/save/",
+    response=ProgramDetailOut,
+    summary="Recopier un programme prêt à l'emploi dans un nouveau dossier",
+)
+def save_library_routine(
+    request: HttpRequest, key: str, payload: SaveLibraryRoutineIn
+) -> ProgramDetailOut:
+    owner = _writer(request)
+    try:
+        program = services.save_library_routine(owner=owner, key=key, program_id=payload.program_id)
+    except services.NotFoundError as error:
+        raise Http404 from error
+    except services.WriteConflictError as error:
+        raise _conflict() from error
+    detail = selectors.get_program(owner=owner, program_id=program.pk)
+    if detail is None:  # supprimé entre-temps
+        raise Http404
+    return _program_detail(detail)

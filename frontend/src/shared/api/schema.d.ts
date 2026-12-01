@@ -603,6 +603,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routine-library/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Programmes prêts à l'emploi */
+        get: operations["apps_training_api_programs_list_library"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/routine-library/{key}/save/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recopier un programme prêt à l'emploi dans un nouveau dossier */
+        post: operations["apps_training_api_programs_save_library_routine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sets/{set_id}/": {
         parameters: {
             query?: never;
@@ -1106,6 +1140,50 @@ export interface components {
             /** Sets */
             sets: components["schemas"]["SetOut"][];
         };
+        /** LibraryDayOut */
+        LibraryDayOut: {
+            /** Exercises */
+            exercises: components["schemas"]["LibraryExerciseOut"][];
+            /** Name */
+            name: string;
+        };
+        /** LibraryExerciseOut */
+        LibraryExerciseOut: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "abs" | "arms" | "back" | "calves" | "cardio" | "chest" | "legs" | "shoulders" | "full_body";
+            /**
+             * Exercise Id
+             * Format: uuid
+             */
+            exercise_id: string;
+            image: components["schemas"]["ImageOut"] | null;
+            /** Name */
+            name: string;
+            /** Name Language */
+            name_language: string;
+            /** Reps */
+            reps: number;
+            /** Sets */
+            sets: number;
+        };
+        /** LibraryRoutineOut */
+        LibraryRoutineOut: {
+            /** Days */
+            days: components["schemas"]["LibraryDayOut"][];
+            /** Days Per Week */
+            days_per_week: number;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Level */
+            level: string;
+            /** Name */
+            name: string;
+        };
         /** MacrosOut */
         MacrosOut: {
             /** Carbs G */
@@ -1555,6 +1633,17 @@ export interface components {
             day_id: string;
             /** Name */
             name: string;
+            /**
+             * Program Id
+             * Format: uuid4
+             */
+            program_id: string;
+        };
+        /**
+         * SaveLibraryRoutineIn
+         * @description Nouveau dossier (UUID du client, rejouable) où recopier le programme.
+         */
+        SaveLibraryRoutineIn: {
             /**
              * Program Id
              * Format: uuid4
@@ -3244,6 +3333,52 @@ export interface operations {
                 };
                 content: {
                     "image/webp": string;
+                };
+            };
+        };
+    };
+    apps_training_api_programs_list_library: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryRoutineOut"][];
+                };
+            };
+        };
+    };
+    apps_training_api_programs_save_library_routine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLibraryRoutineIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDetailOut"];
                 };
             };
         };

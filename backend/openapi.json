@@ -1101,6 +1101,129 @@
         "title": "LastSetsOut",
         "type": "object"
       },
+      "LibraryDayOut": {
+        "properties": {
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryExerciseOut"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "exercises"
+        ],
+        "title": "LibraryDayOut",
+        "type": "object"
+      },
+      "LibraryExerciseOut": {
+        "properties": {
+          "category": {
+            "enum": [
+              "abs",
+              "arms",
+              "back",
+              "calves",
+              "cardio",
+              "chest",
+              "legs",
+              "shoulders",
+              "full_body"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "exercise_id": {
+            "format": "uuid",
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_language": {
+            "title": "Name Language",
+            "type": "string"
+          },
+          "reps": {
+            "title": "Reps",
+            "type": "integer"
+          },
+          "sets": {
+            "title": "Sets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "name",
+          "name_language",
+          "category",
+          "image",
+          "sets",
+          "reps"
+        ],
+        "title": "LibraryExerciseOut",
+        "type": "object"
+      },
+      "LibraryRoutineOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/LibraryDayOut"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "days_per_week": {
+            "title": "Days Per Week",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "level",
+          "days_per_week",
+          "description",
+          "days"
+        ],
+        "title": "LibraryRoutineOut",
+        "type": "object"
+      },
       "MacrosOut": {
         "properties": {
           "carbs_g": {
@@ -2315,6 +2438,21 @@
           "name"
         ],
         "title": "SaveAsRoutineIn",
+        "type": "object"
+      },
+      "SaveLibraryRoutineIn": {
+        "description": "Nouveau dossier (UUID du client, rejouable) où recopier le programme.",
+        "properties": {
+          "program_id": {
+            "format": "uuid4",
+            "title": "Program Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "program_id"
+        ],
+        "title": "SaveLibraryRoutineIn",
         "type": "object"
       },
       "SetIn": {
@@ -6042,6 +6180,84 @@
         "summary": "Image d'une photo de progression (WebP)",
         "tags": [
           "body"
+        ]
+      }
+    },
+    "/api/v1/routine-library/": {
+      "get": {
+        "operationId": "apps_training_api_programs_list_library",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryRoutineOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerJWTAuth": []
+          }
+        ],
+        "summary": "Programmes prêts à l'emploi",
+        "tags": [
+          "programs"
+        ]
+      }
+    },
+    "/api/v1/routine-library/{key}/save/": {
+      "post": {
+        "operationId": "apps_training_api_programs_save_library_routine",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveLibraryRoutineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramDetailOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerJWTAuth": []
+          }
+        ],
+        "summary": "Recopier un programme prêt à l'emploi dans un nouveau dossier",
+        "tags": [
+          "programs"
         ]
       }
     },
