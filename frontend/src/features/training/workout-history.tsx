@@ -60,9 +60,15 @@ export function WorkoutHistory({ system }: { system: UnitSystem }) {
                 href={`/seance/${workout.id}`}
                 className="hover:bg-surface flex min-h-14 flex-col gap-1 px-1 py-3"
               >
-                <span className="font-bold first-letter:uppercase">
-                  {WORKOUT_DAY.format(new Date(workout.started_at))}
+                {/* Nom donné à la fin (ou celui de la routine), sinon la date seule. */}
+                <span className="text-[17px] font-bold first-letter:uppercase">
+                  {workout.name || WORKOUT_DAY.format(new Date(workout.started_at))}
                 </span>
+                {workout.name && (
+                  <span className="text-ink-muted text-sm first-letter:uppercase">
+                    {WORKOUT_DAY.format(new Date(workout.started_at))}
+                  </span>
+                )}
                 <span className="text-ink-muted text-sm [font-variant-numeric:tabular-nums]">
                   {[
                     workout.ended_at && durationText(workout.started_at, workout.ended_at),

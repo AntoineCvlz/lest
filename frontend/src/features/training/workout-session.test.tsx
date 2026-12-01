@@ -291,7 +291,7 @@ describe("WorkoutSession", () => {
       await user.click(start);
       expect(await screen.findByText("Ajoutez un premier exercice pour commencer.")).toBeVisible();
       await user.click(screen.getByRole("button", { name: "Terminer la séance" }));
-      await user.click(screen.getByRole("button", { name: "Terminer" }));
+      await user.click(screen.getByRole("button", { name: "Enregistrer la séance" }));
 
       expect(await screen.findByText(FINISHED_OFFLINE)).toBeVisible();
       expect(
@@ -314,21 +314,34 @@ describe("WorkoutSession", () => {
     expect(screen.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
   });
 
-  it("termine la séance après confirmation", async () => {
+  it("termine la séance avec un nom et une description, puis en montre le bilan", async () => {
     const state = api({ current: ongoing });
     const user = userEvent.setup();
     renderWithQuery(<WorkoutSession />);
 
     await user.click(await screen.findByRole("button", { name: "Terminer la séance" }));
-    await user.click(screen.getByRole("button", { name: "Continuer" }));
+    expect(screen.getByRole("heading", { name: "Terminer la séance" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Continuer la séance" }));
     expect(state.writes).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Terminer la séance" }));
-    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    const name = screen.getByRole("textbox", { name: "Nom de la séance" });
+    expect((name as HTMLInputElement).value).toMatch(/^Séance du /);
+    await user.clear(name);
+    await user.type(name, "Push lourd");
+    await user.type(screen.getByRole("textbox", { name: "Description" }), "Bonne forme");
+    await user.click(screen.getByRole("button", { name: "Enregistrer la séance" }));
 
     expect(await screen.findByText(FINISHED)).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Push lourd" })).toBeVisible();
     await waitFor(() => {
       expect(state.writes).toEqual([
-        { id: WORKOUT_ID, started_at: STARTED, ended_at: expect.any(String) as string },
+        {
+          id: WORKOUT_ID,
+          started_at: STARTED,
+          ended_at: expect.any(String) as string,
+          name: "Push lourd",
+          note: "Bonne forme",
+        },
       ]);
     });
     expect(screen.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
@@ -342,7 +355,7 @@ describe("WorkoutSession", () => {
     renderWithQuery(<WorkoutSession />);
 
     await user.click(await screen.findByRole("button", { name: "Terminer la séance" }));
-    await user.click(screen.getByRole("button", { name: "Terminer" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer la séance" }));
 
     expect(await screen.findByRole("heading", { name: "Routine suivie" })).toBeVisible();
     expect(await screen.findByRole("button", { name: "Mettre à jour la routine" })).toBeVisible();

@@ -46,6 +46,8 @@ export interface RemoveExerciseVariables {
 export interface FinishWorkoutVariables {
   account: string | null;
   workout: WorkoutOut;
+  /** Nom et description saisis à la fin ; absents : ceux de la séance sont gardés. */
+  details?: { name: string; note: string | null };
 }
 
 function uuidBytes(id: string): number[] {

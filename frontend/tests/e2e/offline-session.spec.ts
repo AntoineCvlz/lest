@@ -91,7 +91,7 @@ test("termine une séance et démarre la suivante sans réseau, puis les envoie 
   await start.click();
   await expect(page.getByText("Ajoutez un premier exercice pour commencer.")).toBeVisible();
   await page.getByRole("button", { name: "Terminer la séance" }).click();
-  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer la séance" }).click();
   await expect(
     page.getByText("Séance terminée sur cet appareil, envoi au retour du réseau."),
   ).toBeVisible();
@@ -112,7 +112,7 @@ test("termine une séance et démarre la suivante sans réseau, puis les envoie 
   await page.reload();
   await expect(page.getByText("Ajoutez un premier exercice pour commencer.")).toBeVisible();
   await page.getByRole("button", { name: "Terminer la séance" }).click();
-  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer la séance" }).click();
   await expect(
     page.getByRole("list", { name: "Séances passées" }).getByRole("listitem"),
   ).toHaveCount(2);

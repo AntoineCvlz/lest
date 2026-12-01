@@ -141,7 +141,11 @@ export function refreshWorkout(queryClient: QueryClient, workoutId: string): voi
   void refetchAfterQueue(queryClient, { queryKey: workoutKey(workoutId) });
 }
 
-async function putWorkout(account: string | null, workout: WorkoutOut): Promise<WorkoutOut> {
+async function putWorkout(
+  account: string | null,
+  workout: WorkoutOut,
+  details?: FinishWorkoutVariables["details"],
+): Promise<WorkoutOut> {
   const { data, response } = await fetchClient.PUT("/api/v1/workouts/{workout_id}/", {
     params: { path: { workout_id: workout.id } },
     headers: accountHeaders(account),
@@ -150,6 +154,7 @@ async function putWorkout(account: string | null, workout: WorkoutOut): Promise<
       ended_at: workout.ended_at,
       // Lue par l'API à la création seulement : ses exercices et cibles sont alors recopiés.
       ...(workout.program_day_id && { program_day_id: workout.program_day_id }),
+      ...details,
     },
   });
   if (!data) throw new WorkoutRequestFailed(response.status);
@@ -261,7 +266,7 @@ export function registerWorkoutWrites(queryClient: QueryClient): void {
     ...queuedWrite(FINISH_REFUSED),
     mutationFn: async (variables) => {
       assertStillQueued(queryClient, variables);
-      return putWorkout(variables.account, variables.workout);
+      return putWorkout(variables.account, variables.workout, variables.details);
     },
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: ONGOING_KEY, exact: true });
@@ -376,8 +381,12 @@ export function useFinishWorkout() {
   });
   return {
     ...mutation,
-    mutate: (workout: WorkoutOut) => {
-      mutation.mutate({ account, workout: { ...workout, ended_at: new Date().toISOString() } });
+    mutate: (workout: WorkoutOut, details?: FinishWorkoutVariables["details"]) => {
+      mutation.mutate({
+        account,
+        workout: { ...workout, ...details, ended_at: new Date().toISOString() },
+        details,
+      });
     },
   };
 }

@@ -66,7 +66,7 @@ test("crée un programme, une séance type et règle la cible d'un exercice", as
   await card.getByRole("button", { name: "Valider la série 1" }).click();
   await expect(card.getByRole("button", { name: "Série 1 faite : annuler" })).toBeVisible();
   await page.getByRole("button", { name: "Terminer la séance" }).click();
-  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer la séance" }).click();
   await expect(page.getByRole("heading", { name: "Routine « Poussée »" })).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Mettre à jour la routine" }).click();

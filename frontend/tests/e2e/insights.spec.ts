@@ -35,7 +35,7 @@ test("le Bilan accueille le compte, puis reflète une pesée et une séance de c
   await run.getByRole("button", { name: "Valider la série 1" }).click();
   await expect(run.getByRole("button", { name: "Série 1 faite : annuler" })).toBeVisible();
   await page.getByRole("button", { name: "Terminer la séance" }).click();
-  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer la séance" }).click();
   await expect(page.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
 
   await page.getByRole("link", { name: "Bilan" }).click();

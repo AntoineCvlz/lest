@@ -74,13 +74,18 @@ test("démarre une séance, ajoute un exercice, saisit une série et la termine"
   await expect(card.getByText("Banc cran 3")).toBeVisible();
 
   await page.getByRole("button", { name: "Terminer la séance" }).click();
-  await page.getByRole("button", { name: "Terminer", exact: true }).click();
+  // Fin de séance : nom donné, bilan affiché, puis repris dans l'historique.
+  await page.getByRole("textbox", { name: "Nom de la séance" }).fill("Push lourd");
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Enregistrer la séance" }).click();
   await expect(page.getByText("Séance terminée et enregistrée.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Push lourd" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Démarrer une séance" })).toBeVisible();
 
   // La séance terminée rejoint l'historique, et son détail se lit.
   const history = page.getByRole("list", { name: "Séances passées" });
   await expect(history.getByRole("link")).toHaveCount(1);
+  await expect(history).toContainText("Push lourd");
   await expect(history).toContainText("1 exercice, 1 série, 202,5 kg");
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
   await history.getByRole("link").click();

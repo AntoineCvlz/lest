@@ -47,8 +47,14 @@ export function WorkoutDetail({ id }: { id: string }) {
           id="seance"
           className="text-[30px] leading-[1.05] font-extrabold type-title first-letter:uppercase"
         >
-          {WORKOUT_DAY.format(new Date(detail.started_at))}
+          {detail.name || WORKOUT_DAY.format(new Date(detail.started_at))}
         </h1>
+        {detail.name && (
+          <p className="text-ink-muted first-letter:uppercase">
+            {WORKOUT_DAY.format(new Date(detail.started_at))}
+          </p>
+        )}
+        {detail.note && <p className="whitespace-pre-line">{detail.note}</p>}
         <p className="text-ink-muted [font-variant-numeric:tabular-nums]">
           {[
             detail.ended_at ? durationText(detail.started_at, detail.ended_at) : "En cours",
