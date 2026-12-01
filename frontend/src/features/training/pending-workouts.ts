@@ -10,6 +10,8 @@ type WorkoutItem = Schemas["WorkoutExerciseDetailOut"];
 export const START_WORKOUT = [...QUEUED_KEY, "training", "start-workout"] as const;
 export const ADD_EXERCISE = [...QUEUED_KEY, "training", "add-exercise"] as const;
 export const FINISH_WORKOUT = [...QUEUED_KEY, "training", "finish-workout"] as const;
+export const UPDATE_EXERCISE = [...QUEUED_KEY, "training", "update-exercise"] as const;
+export const REMOVE_EXERCISE = [...QUEUED_KEY, "training", "remove-exercise"] as const;
 
 /** Séance démarrée en file, avec les exercices recopiés de sa séance type (affichage). */
 export interface StartWorkoutVariables {
@@ -22,6 +24,22 @@ export interface StartWorkoutVariables {
 export interface AddExerciseVariables {
   account: string | null;
   item: WorkoutItem;
+}
+
+/**
+ * Exercice de séance modifié en file (ADR 0017) : la ligne complète telle qu'affichée après
+ * l'appui (exercice remplacé, place, repos, superset, note) ; ses séries ne bougent pas.
+ */
+export interface UpdateExerciseVariables {
+  account: string | null;
+  item: WorkoutItem;
+}
+
+/** Exercice retiré de la séance en file, avec ses séries. */
+export interface RemoveExerciseVariables {
+  account: string | null;
+  workoutId: string;
+  itemId: string;
 }
 
 /** Séance terminée en file : `workout.ended_at` est l'heure de l'appui. */
@@ -69,6 +87,33 @@ export function applyAddExercise(
     ? workout.exercises
     : [...workout.exercises, item];
   return { ...workout, exercises };
+}
+
+function byPosition(items: WorkoutItem[]): WorkoutItem[] {
+  return items.toSorted((a, b) => a.position - b.position);
+}
+
+/** La séance telle qu'elle sera une fois l'exercice modifié (séries gardées). */
+export function applyUpdateExercise(
+  workout: WorkoutDetail,
+  { item }: UpdateExerciseVariables,
+): WorkoutDetail {
+  if (item.workout_id !== workout.id) return workout;
+  return {
+    ...workout,
+    exercises: byPosition(
+      workout.exercises.map((one) => (one.id === item.id ? { ...item, sets: one.sets } : one)),
+    ),
+  };
+}
+
+/** La séance telle qu'elle sera une fois l'exercice retiré. */
+export function applyRemoveExercise(
+  workout: WorkoutDetail,
+  { workoutId, itemId }: RemoveExerciseVariables,
+): WorkoutDetail {
+  if (workoutId !== workout.id) return workout;
+  return { ...workout, exercises: workout.exercises.filter((one) => one.id !== itemId) };
 }
 
 /**

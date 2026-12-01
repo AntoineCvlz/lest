@@ -15,7 +15,8 @@ export interface RestTimer {
   duration: number;
   /** Vrai une fois le dernier repos arrivé à son terme (jusqu'au suivant). */
   finished: boolean;
-  start: () => void;
+  /** Lance un repos ; avec `seconds`, cette durée devient celle des suivants. */
+  start: (seconds?: number) => void;
   /** Allonge ou raccourcit le repos en cours et la durée des suivants. */
   adjust: (seconds: number) => void;
   stop: () => void;
@@ -58,12 +59,17 @@ export function useRestTimer(): RestTimer {
     };
   }, [endsAt]);
 
-  const start = useCallback(() => {
-    const current = Date.now();
-    setNow(current);
-    setFinished(false);
-    setEndsAt(current + duration * 1000);
-  }, [duration]);
+  const start = useCallback(
+    (seconds?: number) => {
+      const length = seconds === undefined ? duration : clamp(seconds);
+      const current = Date.now();
+      setDuration(length);
+      setNow(current);
+      setFinished(false);
+      setEndsAt(current + length * 1000);
+    },
+    [duration],
+  );
 
   const adjust = useCallback((seconds: number) => {
     setDuration((value) => clamp(value + seconds));

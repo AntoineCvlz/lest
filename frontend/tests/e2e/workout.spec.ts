@@ -52,10 +52,22 @@ test("démarre une séance, ajoute un exercice, saisit une série et la termine"
   await card.getByRole("textbox", { name: "Reps, série 1" }).blur();
   await expect(page.getByText("Série 1 modifiée.")).toBeVisible();
 
+  // Bandeau de la séance : une série faite, son volume.
+  await expect(page.getByText("Séries", { exact: true }).locator("+ dd")).toHaveText("1");
+  await expect(page.getByText("Volume", { exact: true }).locator("+ dd")).toHaveText("202,5 kg");
+
+  // Options de l'exercice : note et repos propres, gardés au rechargement.
+  await card.getByRole("button", { name: "Options de Barbell Bench Press" }).click();
+  await card.getByRole("textbox", { name: "Note de l’exercice" }).fill("Banc cran 3");
+  await card.getByRole("combobox", { name: "Repos après chaque série" }).selectOption("60");
+  await expect(page.getByText("Repos de Barbell Bench Press : 1 min.")).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+
   // Rechargement : la séance en cours est reprise, série faite comprise.
   await page.reload();
   await expect(card.getByRole("button", { name: "Série 1 faite : annuler" })).toBeVisible();
   await expect(card.getByRole("textbox", { name: "Reps, série 1" })).toHaveValue("9");
+  await expect(card.getByText("Banc cran 3")).toBeVisible();
 
   await page.getByRole("button", { name: "Terminer la séance" }).click();
   await page.getByRole("button", { name: "Terminer", exact: true }).click();

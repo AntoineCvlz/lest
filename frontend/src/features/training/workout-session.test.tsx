@@ -17,6 +17,8 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const ACCOUNT = "9b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
 const DAY_ID = "4b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
 const PLANNED_ID = "6b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
+const SQUAT = "8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a02";
+const squatNames = { exercise_name: "Squat", exercise_category: "legs" };
 
 interface Workout {
   id: string;
@@ -81,7 +83,12 @@ function api({
   exercises = [] as (typeof benchItem)[],
   programs = [] as object[],
 } = {}) {
-  const state = { current, exercises: [...exercises], writes: [] as unknown[] };
+  // Copies : le serveur simulé modifie ses lignes, jamais les données partagées des tests.
+  const state = {
+    current,
+    exercises: exercises.map((one) => ({ ...one })),
+    writes: [] as unknown[],
+  };
   server.use(
     http.get("*/api/v1/workouts/", () =>
       HttpResponse.json({ items: state.current ? [state.current] : [], next_cursor: null }),
@@ -115,11 +122,22 @@ function api({
     }),
     http.put("*/api/v1/workout-exercises/:id/", async ({ request, params }) => {
       const id = String(params.id);
-      const body = (await request.json()) as { position: number };
+      const body = (await request.json()) as { position: number; exercise_id: string };
       state.writes.push({ id, ...body });
+      const known = state.exercises.find((one) => one.id === id);
+      if (known) {
+        Object.assign(known, body, body.exercise_id === SQUAT ? squatNames : {});
+        return HttpResponse.json({ id, ...body });
+      }
       state.exercises.push({ ...benchItem, id, position: body.position });
       return HttpResponse.json({ id, ...body }, { status: 201 });
     }),
+    http.delete("*/api/v1/workout-exercises/:id/", ({ params }) => {
+      state.writes.push({ deleted: String(params.id) });
+      state.exercises = state.exercises.filter((one) => one.id !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get("*/api/v1/custom-exercises/", () => HttpResponse.json({ items: [] })),
     http.get("*/api/v1/exercises/", () =>
       HttpResponse.json({
         items: [
@@ -128,6 +146,15 @@ function api({
             name: "Développé couché",
             name_language: "fr",
             category: "chest",
+            kind: "weight_reps",
+            muscles: [],
+            equipment: [],
+          },
+          {
+            id: SQUAT,
+            name: "Squat",
+            name_language: "fr",
+            category: "legs",
             kind: "weight_reps",
             muscles: [],
             equipment: [],
@@ -338,5 +365,109 @@ describe("WorkoutSession", () => {
     await user.click(screen.getByRole("button", { name: "Réessayer" }));
 
     expect(await screen.findByRole("button", { name: "Démarrer une séance" })).toBeVisible();
+  });
+
+  describe("options d'un exercice", () => {
+    const rowItem = {
+      ...benchItem,
+      id: "3b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed",
+      exercise_id: "8c5b0f4e-9b1a-4d43-9d55-0d6d6b1f1a09",
+      exercise_name: "Rowing",
+      exercise_category: "back",
+      position: 1,
+    };
+
+    async function openOptions(name: string) {
+      const user = userEvent.setup();
+      renderWithQuery(<WorkoutSession />);
+      await user.click(await screen.findByRole("button", { name: `Options de ${name}` }));
+      return user;
+    }
+
+    it("montre durée, volume et séries de la séance", async () => {
+      api({ current: ongoing, exercises: [benchItem] });
+      renderWithQuery(<WorkoutSession />);
+
+      expect(await screen.findByText("Durée")).toBeVisible();
+      expect(screen.getByText("Volume").nextElementSibling).toHaveTextContent("0 kg");
+      expect(screen.getByText("Séries").nextElementSibling).toHaveTextContent("0");
+    });
+
+    it("enregistre une note et un repos propres à l'exercice", async () => {
+      const state = api({ current: ongoing, exercises: [benchItem] });
+      const user = await openOptions("Développé couché");
+
+      await user.type(screen.getByRole("textbox", { name: "Note de l’exercice" }), "Banc cran 3");
+      await user.selectOptions(
+        screen.getByRole("combobox", { name: "Repos après chaque série" }),
+        "90",
+      );
+
+      await waitFor(() => {
+        expect(state.writes.at(-1)).toEqual({
+          id: benchItem.id,
+          workout_id: WORKOUT_ID,
+          exercise_id: BENCH,
+          position: 0,
+          rest_seconds: 90,
+          superset: null,
+          note: "Banc cran 3",
+        });
+      });
+    });
+
+    it("descend un exercice et le lie au suivant en superset", async () => {
+      const state = api({ current: ongoing, exercises: [benchItem, rowItem] });
+      const user = await openOptions("Développé couché");
+
+      await user.click(screen.getByRole("button", { name: "Superset avec l’exercice suivant" }));
+      await waitFor(() => {
+        expect(screen.getAllByText("Superset 1")).toHaveLength(2);
+      });
+      await user.click(screen.getByRole("button", { name: "Descendre" }));
+
+      await waitFor(() => {
+        const headings = screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent);
+        expect(headings.indexOf("Rowing")).toBeLessThan(headings.indexOf("Développé couché"));
+      });
+      await waitFor(() => {
+        expect(state.writes.slice(-2)).toEqual([
+          expect.objectContaining({ id: rowItem.id, position: 0, superset: 1 }),
+          expect.objectContaining({ id: benchItem.id, position: 1, superset: 1 }),
+        ]);
+      });
+    });
+
+    it("remplace un exercice par un autre du catalogue", async () => {
+      const state = api({ current: ongoing, exercises: [benchItem] });
+      const user = await openOptions("Développé couché");
+
+      await user.click(screen.getByRole("button", { name: "Remplacer l’exercice" }));
+      expect(screen.getByRole("heading", { name: "Remplacer Développé couché" })).toBeVisible();
+      await user.click(await screen.findByRole("button", { name: /^Squat/ }));
+
+      expect(await screen.findByRole("region", { name: "Squat" })).toBeVisible();
+      await waitFor(() => {
+        expect(state.writes.at(-1)).toEqual(
+          expect.objectContaining({ id: benchItem.id, exercise_id: SQUAT, position: 0 }),
+        );
+      });
+    });
+
+    it("retire un exercice après confirmation et rend le focus à l'ajout", async () => {
+      const state = api({ current: ongoing, exercises: [benchItem] });
+      const user = await openOptions("Développé couché");
+
+      await user.click(screen.getByRole("button", { name: "Retirer l’exercice" }));
+      expect(screen.getByText("Retirer Développé couché de la séance ?")).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Retirer" }));
+
+      expect(screen.queryByRole("region", { name: "Développé couché" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ajouter un exercice" })).toHaveFocus();
+      expect(screen.getByText("Développé couché retiré de la séance.")).toBeVisible();
+      await waitFor(() => {
+        expect(state.writes).toEqual([{ deleted: benchItem.id }]);
+      });
+    });
   });
 });

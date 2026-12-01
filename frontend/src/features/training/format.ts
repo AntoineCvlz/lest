@@ -86,3 +86,13 @@ export function durationText(startedAt: string, endedAt: string): string {
   if (minutes < 60) return `${String(minutes)} min`;
   return `${String(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, "0")}`;
 }
+
+/** Durée d'un repos : « 45 s », « 1 min », « 1 min 30 ». */
+export function restText(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) return `${String(rest)} s`;
+  return rest === 0
+    ? `${String(minutes)} min`
+    : `${String(minutes)} min ${String(rest).padStart(2, "0")}`;
+}
