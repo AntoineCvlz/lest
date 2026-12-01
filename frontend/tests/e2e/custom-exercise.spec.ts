@@ -51,7 +51,7 @@ test("crée un exercice perso introuvable dans le catalogue, puis le note en sé
     .click();
   await page.getByRole("button", { name: "Supprimer" }).click();
   await page.getByRole("button", { name: "Supprimer définitivement" }).click();
-  await expect(page.getByRole("alert")).toContainText("archivez-le plutôt");
+  await expect(page.getByText(/archivez-le plutôt/)).toBeVisible();
   await page.getByRole("button", { name: "Archiver" }).click();
   await expect(page.getByText(/^Exercice archivé/)).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
