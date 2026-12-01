@@ -265,4 +265,17 @@ describe("ExerciseCard", () => {
     await user.click(screen.getByRole("button", { name: "Ajouter une série" }));
     expect(await screen.findByRole("button", { name: "Valider la série 2" })).toBeVisible();
   });
+
+  it("donne les disques par côté pour la charge saisie", async () => {
+    api(item(), [set(80, 8)]);
+    const user = userEvent.setup();
+    renderWithQuery(<Screen />);
+
+    await user.click(await screen.findByRole("button", { name: "Série 1 : type et RPE" }));
+    expect(screen.getByText("Par côté : 25 + 5 (barre de 20 kg).")).toBeVisible();
+    const load = screen.getByRole("textbox", { name: "kg, série 1" });
+    await user.clear(load);
+    await user.type(load, "102,5");
+    expect(screen.getByText("Par côté : 25 + 15 + 1,25 (barre de 20 kg).")).toBeVisible();
+  });
 });
