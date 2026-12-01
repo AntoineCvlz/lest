@@ -8,9 +8,11 @@ import { useProfile } from "@/features/profile/use-profile";
 import type { Schemas } from "@/shared/api/client";
 import type { UnitSystem } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
+import { Tabs } from "@/shared/ui/tabs";
 
 import { CATEGORY_LABELS } from "./categories";
 import { ExerciseImage } from "./exercise-image";
+import { ExerciseHistory, ExerciseSummary } from "./exercise-progress";
 import { recordValueText } from "./format";
 import { useExercise, useExerciseRecords } from "./use-exercise";
 
@@ -119,7 +121,11 @@ function Records({ id, system }: { id: string; system: UnitSystem }) {
   );
 }
 
-/** Fiche d’exercice : description du catalogue, crédit RepDB, records du compte. */
+/**
+ * Fiche d’exercice (écrans de Hevy) en quatre onglets : Résumé (progression par séance),
+ * Historique (séances et séries), Mode d’emploi (positions illustrées, muscles, équipement :
+ * RepDB n'a pas de texte d'instructions) et Records. Crédit RepDB sous les onglets.
+ */
 export function ExerciseSheet({ id }: { id: string }) {
   const exercise = useExercise(id);
   const profile = useProfile();
@@ -161,46 +167,71 @@ export function ExerciseSheet({ id }: { id: string }) {
           <p className="text-ink-muted">Retiré du catalogue : gardé pour votre historique.</p>
         )}
       </div>
-      <ExerciseImage
-        image={sheet.images[0] ?? null}
-        // Départ puis effort (ADR 0006) : les deux images alternent pour montrer le mouvement.
-        alternate={sheet.images[1] ?? null}
-        category={sheet.category}
-        size="large"
-        alt={
-          sheet.images.length > 1
-            ? `Illustration de l’exercice ${sheet.name}, position de départ et position d’effort`
-            : `Illustration de l’exercice ${sheet.name}`
-        }
+      <Tabs
+        label={`Fiche de ${sheet.name}`}
+        tabs={[
+          {
+            id: "resume",
+            label: "Résumé",
+            content: (
+              <ExerciseSummary
+                id={id}
+                kind={sheet.kind}
+                system={system}
+                formula={profile.data?.one_rm_formula ?? "epley"}
+              />
+            ),
+          },
+          {
+            id: "historique",
+            label: "Historique",
+            content: <ExerciseHistory id={id} system={system} />,
+          },
+          {
+            id: "mode-emploi",
+            label: "Mode d’emploi",
+            content: (
+              <>
+                <ExerciseImage
+                  image={sheet.images[0] ?? null}
+                  // Départ puis effort (ADR 0006) : les deux images alternent pour montrer le mouvement.
+                  alternate={sheet.images[1] ?? null}
+                  category={sheet.category}
+                  size="large"
+                  alt={
+                    sheet.images.length > 1
+                      ? `Illustration de l’exercice ${sheet.name}, position de départ et position d’effort`
+                      : `Illustration de l’exercice ${sheet.name}`
+                  }
+                />
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+                  <dt className="text-ink-muted">Catégorie</dt>
+                  <dd>{CATEGORY_LABELS[sheet.category]}</dd>
+                  {sheet.muscles.length > 0 && (
+                    <>
+                      <dt className="text-ink-muted">Muscles</dt>
+                      <dd>{names(sheet.muscles)}</dd>
+                    </>
+                  )}
+                  {sheet.secondary_muscles.length > 0 && (
+                    <>
+                      <dt className="text-ink-muted">Secondaires</dt>
+                      <dd>{names(sheet.secondary_muscles)}</dd>
+                    </>
+                  )}
+                  {sheet.equipment.length > 0 && (
+                    <>
+                      <dt className="text-ink-muted">Équipement</dt>
+                      <dd>{names(sheet.equipment)}</dd>
+                    </>
+                  )}
+                </dl>
+              </>
+            ),
+          },
+          { id: "records", label: "Records", content: <Records id={id} system={system} /> },
+        ]}
       />
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
-        <dt className="text-ink-muted">Catégorie</dt>
-        <dd>{CATEGORY_LABELS[sheet.category]}</dd>
-        {sheet.muscles.length > 0 && (
-          <>
-            <dt className="text-ink-muted">Muscles</dt>
-            <dd>{names(sheet.muscles)}</dd>
-          </>
-        )}
-        {sheet.secondary_muscles.length > 0 && (
-          <>
-            <dt className="text-ink-muted">Secondaires</dt>
-            <dd>{names(sheet.secondary_muscles)}</dd>
-          </>
-        )}
-        {sheet.equipment.length > 0 && (
-          <>
-            <dt className="text-ink-muted">Équipement</dt>
-            <dd>{names(sheet.equipment)}</dd>
-          </>
-        )}
-      </dl>
-      <section aria-labelledby="records" className="flex flex-col gap-4">
-        <h2 id="records" className="text-xl font-bold">
-          Vos records
-        </h2>
-        <Records id={id} system={system} />
-      </section>
       <p className="text-ink-muted text-sm">
         {/* Mention exigée par la licence RepDB (ADR 0006), lien compris. */}
         <a
