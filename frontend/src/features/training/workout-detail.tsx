@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 
-import { TextLink } from "@/features/auth/text-link";
 import { useProfile } from "@/features/profile/use-profile";
 
 import { durationText, recordsLine, setLine, weightText } from "./format";
@@ -29,13 +28,13 @@ export function WorkoutDetail({ id }: { id: string }) {
     // 404 (inconnue ou d'un autre compte) comme panne : rien à afficher de plus.
     return (
       <div className="flex flex-col gap-4">
+        <h1 className="type-title text-[30px] leading-[1.05] font-extrabold">Séance passée</h1>
         <p
           role="alert"
           className="rounded-control border-danger text-danger border p-4 font-semibold"
         >
           {WORKOUT_NOT_FOUND}
         </p>
-        <TextLink href="/seance">Revenir aux séances</TextLink>
       </div>
     );
   }

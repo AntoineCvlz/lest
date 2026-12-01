@@ -18,6 +18,7 @@ Composants existants dans `frontend/src/shared/ui/` (chacun avec test et story) 
 | `ChoiceGroup` | Choix unique court (RPE). Boutons radio natifs mis en forme. |
 | `TextField` | Champ de saisie de 56 px, libellé visible, aide et erreur reliées. |
 | `SelectField` | Liste déroulante native de 56 px (filtres) : sélecteur du système sur mobile. |
+| `PageHeader` | En-tête de page : retour facultatif (`BackLink`, vers la page parente), le seul `h1`, introduction. Une page d'onglet n'a pas de retour. |
 
 Utilitaires : `formatNumber` (format français) et `stepValue` (pas sans erreur d'arrondi), dans
 `frontend/src/shared/lib/number.ts`. Composant propre à un domaine → `src/features/<domaine>/`.

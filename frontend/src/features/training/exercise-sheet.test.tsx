@@ -182,7 +182,8 @@ describe("ExerciseSheet", () => {
     renderWithQuery(<ExerciseSheet id={ID} />);
 
     expect(await screen.findByText(EXERCISE_NOT_FOUND)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Revenir aux exercices" })).toBeVisible();
+    // Titre de repli : la page garde son h1 (navigation par titres).
+    expect(screen.getByRole("heading", { level: 1, name: "Exercice" })).toBeVisible();
   });
 
   it("résume la progression par séance, grandeur au choix, en graphique et en tableau", async () => {

@@ -327,6 +327,7 @@ describe("ProgramEditor", () => {
     renderWithQuery(<ProgramEditor id={PROGRAM_ID} />);
 
     expect(await screen.findByText(PROGRAM_NOT_FOUND)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Revenir aux programmes" })).toBeVisible();
+    // Titre de repli : la page garde son h1 (navigation par titres).
+    expect(screen.getByRole("heading", { level: 1, name: "Programme" })).toBeVisible();
   });
 });

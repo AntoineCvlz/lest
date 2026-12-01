@@ -49,7 +49,7 @@ test("crée un programme, une séance type et règle la cible d'un exercice", as
   await day.getByRole("button", { name: "Fermer" }).click();
   await expect(planned.getByRole("listitem")).toContainText("4 séries");
 
-  await page.getByRole("link", { name: "Tous les programmes" }).click();
+  await page.getByRole("link", { name: "Revenir aux programmes" }).click();
   await expect(page.getByRole("list", { name: "Mes programmes" })).toContainText(
     "1 séance type, 1 exercice",
   );

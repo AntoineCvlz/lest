@@ -347,11 +347,12 @@ Chaque phase se termine par une démo fonctionnelle sur `localhost`, CI verte et
   - quand un bouton disparaît (liaison, déliaison, nouvel essai, « Préparer »), le focus va au titre de la section ou au nouvel élément ; jamais au haut de la page ;
   - message d'état vidé puis rempli pour qu'un même texte soit réannoncé ; rien d'affiché tant qu'on ignore si une section existe (pas de titre éphémère) ;
   - requête `["insights"]` dans `PRIVATE_QUERY_KEYS`.
+  - en-têtes de page par `PageHeader` (`shared/ui`) : retour vers la **page parente** (`BackLink`, « Revenir aux programmes », jamais l'historique), puis le seul `h1` ; pages d'onglet sans retour. Onglet parent d'une sous-page en `aria-current="true"`, `"page"` sur sa page exacte ;
+  - barre d'onglets : hauteur réelle publiée par `AppTabs` dans `--tabs-height` (CSSOM, permis par la CSP), lue par `scroll-padding-bottom` (2.4.11 avec le texte agrandi, testé dans `navigation.spec.ts`) ;
 - **E2E** : sélecteurs exacts pour les onglets (« Séance » contre « Commencer une séance ») ; en CI, une seule IP : les rejeux d'un test raté créent des comptes et peuvent faire buter les inscriptions suivantes sur la limite d'allauth (20/min/IP) ; corriger la cause première avant de chercher plus loin.
 - **Seed** : `seed_cardio` depuis ADR 0017 (course le dimanche, natation un mardi sur deux, en séances).
 - **Reporté** :
   - application `gyms` (salles, équipements disponibles) : non commencée ;
-  - focus masqué par la barre d'onglets fixe avec le texte agrandi à 200 % (WCAG 2.4.11) : `scroll-padding-bottom` suppose une barre d'une rangée ;
   - plafond de séances par jour : aucun, ce qui laisse `export_workouts` et l'export RGPD charger un volume illimité ;
 
 ## Décisions et constats de la Phase 5 (à respecter)
