@@ -396,9 +396,12 @@ export function ExerciseCard({
         )}
       </div>
       {item.note && <p className="text-ink-muted text-sm whitespace-pre-line">{item.note}</p>}
-      {suggestion?.reason && sets.length === 0 && (
-        <p className="text-ink-muted text-sm">{suggestion.reason}</p>
-      )}
+      {/* Charge prévue par la routine (ou la séance copiée) : elle prime sur la suggestion. */}
+      {suggestion?.reason &&
+        sets.length === 0 &&
+        item.planned_sets.every((one) => one.weight_kg === null) && (
+          <p className="text-ink-muted text-sm">{suggestion.reason}</p>
+        )}
       {lastSets.isPending ? (
         <p className="text-ink-muted text-sm">Recherche de la dernière fois…</p>
       ) : (

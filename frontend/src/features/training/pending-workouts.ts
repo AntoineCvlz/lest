@@ -18,6 +18,8 @@ export interface StartWorkoutVariables {
   account: string | null;
   workout: WorkoutOut;
   exercises: WorkoutItem[];
+  /** « Copier la séance » : séance passée recopiée par l'API à la création. */
+  copyOf?: string;
 }
 
 /** Exercice ajouté en file : la ligne affichée, identifiant et position compris. */

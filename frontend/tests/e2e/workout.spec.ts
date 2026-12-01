@@ -92,5 +92,18 @@ test("démarre une séance, ajoute un exercice, saisit une série et la termine"
   await expect(page.getByRole("region", { name: "Barbell Bench Press" })).toContainText(
     "Série 1 : 22,5 kg × 9",
   );
+
+  // Enregistrée comme routine dans un nouveau dossier, puis copiée : séries faites proposées.
+  await page.getByRole("button", { name: "Enregistrer comme routine" }).click();
+  await page.getByRole("button", { name: "Enregistrer la routine" }).click();
+  await expect(
+    page.getByText("Routine « Push lourd » enregistrée dans « Mes routines »."),
+  ).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Copier la séance" }).click();
+  await expect(page).toHaveURL("/seance");
+  const copied = page.getByRole("region", { name: "Barbell Bench Press" });
+  await expect(copied.getByRole("textbox", { name: "Reps, série 1" })).toHaveValue("9");
+  await expect(copied.getByRole("textbox", { name: "kg, série 1" })).toHaveValue("22,5");
   expect(cspViolations).toEqual([]);
 });
