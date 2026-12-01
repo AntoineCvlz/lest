@@ -4,3 +4,6 @@ export const WORKOUTS_KEY = ["workouts"] as const;
 
 /** Programmes du compte (séances types et cibles) : privés, retirés comme les séances. */
 export const PROGRAMS_KEY = ["programs"] as const;
+
+/** Exercices perso du compte (ADR 0017) : privés, gardés hors ligne pour la séance. */
+export const CUSTOM_EXERCISES_KEY = ["custom-exercises"] as const;

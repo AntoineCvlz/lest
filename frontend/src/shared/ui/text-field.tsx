@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type Ref } from "react";
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   /** Libellé visible, toujours affiché (jamais remplacé par le `placeholder`). */
@@ -12,6 +12,8 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
    * le champ lui-même (Entrée), où déplacer le focus ne ferait rien relire.
    */
   announceError?: boolean;
+  /** Le champ lui-même (focus sur le premier champ fautif). */
+  ref?: Ref<HTMLInputElement>;
 }
 
 /** Champ de saisie « Fonte calibrée » : 56 px de haut, libellé au-dessus, erreur explicite. */

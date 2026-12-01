@@ -11,7 +11,7 @@ import { forgetAccount } from "@/features/offline/account";
 import { QUEUED_KEY } from "@/features/offline/queue";
 import { PROFILE_QUERY_KEY, useProfile } from "@/features/profile/use-profile";
 import { DEVICE_SESSIONS_KEY, MFA_QUERY_KEY } from "@/features/security/query-keys";
-import { PROGRAMS_KEY, WORKOUTS_KEY } from "@/features/training/query-keys";
+import { CUSTOM_EXERCISES_KEY, PROGRAMS_KEY, WORKOUTS_KEY } from "@/features/training/query-keys";
 import { $api } from "@/shared/api/client";
 import { authClient } from "@/shared/api/auth-client";
 import { clearCachedPages } from "@/shared/pwa/service-worker";
@@ -28,6 +28,7 @@ const PRIVATE_QUERY_KEYS = [
   MFA_QUERY_KEY,
   WORKOUTS_KEY,
   PROGRAMS_KEY,
+  CUSTOM_EXERCISES_KEY,
   BODY_KEY,
   NUTRITION_KEY,
   INSIGHTS_KEY,
