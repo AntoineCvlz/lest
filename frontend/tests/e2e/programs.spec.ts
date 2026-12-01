@@ -73,5 +73,14 @@ test("crée un programme, une séance type et règle la cible d'un exercice", as
   await expect(page.getByText("Routine mise à jour avec cette séance.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Routine « Poussée »" })).toBeFocused();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+
+  // Explorer : un programme prêt à l'emploi rejoint les dossiers.
+  await page.goto("/seance/programmes/explorer");
+  const force = page.getByRole("article", { name: "Force 5x5" });
+  await force.getByRole("button", { name: "Ajouter à mes programmes" }).click();
+  await expect(force.getByText("« Force 5x5 » ajouté à vos programmes.")).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await force.getByRole("link", { name: "Ouvrir « Force 5x5 »" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Force 5x5" })).toBeVisible();
   expect(cspViolations).toEqual([]);
 });

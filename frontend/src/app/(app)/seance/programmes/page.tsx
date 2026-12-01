@@ -16,6 +16,9 @@ export default function ProgramsPage() {
         <p className="text-ink-muted">
           Des séances types, chacune avec ses exercices et leurs séries prévues.
         </p>
+        <TextLink href="/seance/programmes/explorer" className="self-start">
+          Explorer des programmes prêts à l’emploi
+        </TextLink>
       </div>
       <ProgramList />
     </main>
