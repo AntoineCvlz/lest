@@ -78,6 +78,24 @@ export function useSaveCustomExercise() {
       if (!data) throw new CustomExerciseRefused(response.status, codesOf(error));
       return data;
     },
+    onSuccess: (saved) => {
+      // Fiche relue : nom, type et archivage à jour.
+      queryClient.setQueryData(["exercise", saved.id], saved);
+      return queryClient.invalidateQueries({ queryKey: CUSTOM_EXERCISES_KEY });
+    },
+  });
+}
+
+/** Supprime un exercice perso jamais utilisé ; utilisé : 409 (à archiver plutôt). */
+export function useDeleteCustomExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { response } = await fetchClient.DELETE("/api/v1/custom-exercises/{exercise_id}/", {
+        params: { path: { exercise_id: id } },
+      });
+      if (response.status !== 204) throw new CustomExerciseRefused(response.status);
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CUSTOM_EXERCISES_KEY }),
   });
 }
