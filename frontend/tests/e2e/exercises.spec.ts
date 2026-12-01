@@ -41,6 +41,13 @@ test("cherche un exercice sans accents et filtre le catalogue", async ({
     .click();
   await expect(page.getByRole("heading", { level: 1, name: "Barbell Bench Press" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Exercise data by RepDB (repdb.co)" })).toBeVisible();
+  // Quatre onglets : progression (vide pour ce compte), mode d'emploi, records.
+  await expect(page.getByText(/^Aucune séance avec cet exercice/)).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await page.getByRole("tab", { name: "Mode d’emploi" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Mode d’emploi" })).toContainText("Catégorie");
+  await page.getByRole("tab", { name: "Mode d’emploi" }).press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Records" })).toBeFocused();
   await expect(page.getByText(/^Aucun record pour l’instant/)).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
   expect(cspViolations).toEqual([]);

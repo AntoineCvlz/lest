@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { fetchClient, type Schemas } from "@/shared/api/client";
 
@@ -37,6 +37,26 @@ export function useExerciseRecords(id: string) {
       if (!data) throw new WorkoutRequestFailed(response.status);
       return data.history;
     },
+    retry: false,
+  });
+}
+
+const HISTORY_PAGE = 30;
+
+/** Séances faites avec cet exercice, les plus récentes d'abord, séries comprises. */
+export function useExerciseHistory(id: string) {
+  return useInfiniteQuery({
+    // Sous `WORKOUTS_KEY` : données privées, retirées à l'expiration de la session.
+    queryKey: [...WORKOUTS_KEY, "exercise-history", id],
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }): Promise<Schemas["ExerciseHistoryOut"]> => {
+      const { data, response } = await fetchClient.GET("/api/v1/exercises/{exercise_id}/history/", {
+        params: { path: { exercise_id: id }, query: { cursor: pageParam, limit: HISTORY_PAGE } },
+      });
+      if (!data) throw new WorkoutRequestFailed(response.status);
+      return data;
+    },
+    getNextPageParam: (page) => page.next_cursor,
     retry: false,
   });
 }
