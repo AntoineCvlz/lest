@@ -7,10 +7,13 @@ import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { fetchClient, type Schemas } from "@/shared/api/client";
+import { REST_CHOICES } from "@/features/training/exercise-menu";
+import { restText } from "@/features/training/format";
 import { useHydrated } from "@/shared/lib/use-hydrated";
 import { metresToCentimetres, metresToFeetInches } from "@/shared/lib/units";
 import { Button } from "@/shared/ui/button";
 import { ChoiceGroup } from "@/shared/ui/choice-group";
+import { SelectField } from "@/shared/ui/select-field";
 import { TextField } from "@/shared/ui/text-field";
 
 import {
@@ -169,6 +172,28 @@ export function ProfileForm({
                 répétitions, Brzycki jusqu’à 10. Changer de formule recalcule vos records.
               </p>
             </div>
+          )}
+        />
+      )}
+      {initial && (
+        <Controller
+          control={form.control}
+          name="default_rest_seconds"
+          render={({ field }) => (
+            <SelectField
+              label="Repos par défaut entre les séries"
+              hint="Quand un exercice n’a pas son propre repos (options de l’exercice en séance)."
+              value={field.value ?? ""}
+              onChange={(event) => {
+                field.onChange(event.target.value);
+              }}
+            >
+              {REST_CHOICES.map((seconds) => (
+                <option key={seconds} value={String(seconds)}>
+                  {restText(seconds)}
+                </option>
+              ))}
+            </SelectField>
           )}
         />
       )}

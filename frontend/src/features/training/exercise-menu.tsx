@@ -4,9 +4,11 @@ import { useId, useState } from "react";
 
 import type { Schemas } from "@/shared/api/client";
 import { Button } from "@/shared/ui/button";
+import { kilogramsToDisplay, type UnitSystem } from "@/shared/lib/units";
 import { SelectField } from "@/shared/ui/select-field";
 
 import { restText } from "./format";
+import { warmupText } from "./plates";
 
 type Item = Schemas["WorkoutExerciseDetailOut"];
 
@@ -34,9 +36,11 @@ export function ExerciseMenu({
   defaultRest,
   actions,
   onAnnounce,
+  system,
 }: {
   item: Item;
   defaultRest: number;
+  system: UnitSystem;
   actions: ExerciseActions;
   onAnnounce: (text: string) => void;
 }) {
@@ -45,6 +49,15 @@ export function ExerciseMenu({
   const [note, setNote] = useState(item.note ?? "");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const name = item.exercise_name;
+  // Charge de travail : première série de travail faite, sinon prévue (barre chargée seulement).
+  const work =
+    item.sets.find((one) => one.set_type !== "warmup")?.weight_kg ??
+    item.planned_sets.find((one) => one.set_type !== "warmup")?.weight_kg ??
+    null;
+  const warmup =
+    item.exercise_kind === "weight_reps" && work !== null
+      ? warmupText(kilogramsToDisplay(work, system), system)
+      : null;
 
   function say(text: string) {
     onAnnounce("");
@@ -73,6 +86,7 @@ export function ExerciseMenu({
       <div id={panelId} hidden={!open} className="basis-full">
         {open && (
           <div className="border-line-subtle mt-2 flex flex-col gap-4 border-t pt-3">
+            {warmup && <p className="text-ink-muted text-sm">{warmup}</p>}
             <div className="flex flex-col gap-2">
               <label htmlFor={`${panelId}-note`} className="font-semibold">
                 Note de l’exercice

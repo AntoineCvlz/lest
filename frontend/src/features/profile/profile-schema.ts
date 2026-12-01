@@ -29,6 +29,8 @@ export interface ProfileFormValues {
   unit_system: ProfileIn["unit_system"];
   /** Formule du 1RM estimé : réglée depuis l'écran de profil, pas à l'onboarding. */
   one_rm_formula?: NonNullable<ProfileIn["one_rm_formula"]>;
+  /** Repos entre deux séries quand l'exercice n'en fixe pas (secondes, en texte). */
+  default_rest_seconds?: string;
   height_cm: string;
   feet: string;
   inches: string;
@@ -63,6 +65,7 @@ export const profileFormSchema = z
     goal: z.enum(GOALS, { error: "Choisissez un objectif." }),
     unit_system: z.enum(UNIT_SYSTEMS),
     one_rm_formula: z.enum(FORMULAS).optional(),
+    default_rest_seconds: z.string().optional(),
     height_cm: z.string(),
     feet: z.string(),
     inches: z.string(),
@@ -88,6 +91,9 @@ export function toPayload(values: ProfileFormValues): ProfileIn {
     unit_system: values.unit_system,
     height_m,
     ...(values.one_rm_formula && { one_rm_formula: values.one_rm_formula }),
+    ...(values.default_rest_seconds && {
+      default_rest_seconds: Number(values.default_rest_seconds),
+    }),
   };
 }
 
@@ -99,6 +105,10 @@ export function defaultsFrom(profile: ProfileIn | undefined): Partial<ProfileFor
     goal: profile.goal,
     unit_system: profile.unit_system,
     one_rm_formula: profile.one_rm_formula ?? undefined,
+    default_rest_seconds:
+      profile.default_rest_seconds === undefined || profile.default_rest_seconds === null
+        ? undefined
+        : String(profile.default_rest_seconds),
     height_cm: String(metresToCentimetres(profile.height_m)),
     feet: String(feet),
     inches: String(inches),

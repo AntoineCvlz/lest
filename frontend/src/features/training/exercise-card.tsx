@@ -23,6 +23,7 @@ import {
   columnHeaders,
   parseDuration,
 } from "./set-columns";
+import { platesText } from "./plates";
 import { initialMeasures, plannedMeasures } from "./set-defaults";
 import { DEFAULT_REST_SECONDS, type RestTimer } from "./use-rest-timer";
 import { nextSet, useDeleteSet, useLastSets, useSaveSet } from "./use-sets";
@@ -225,6 +226,12 @@ function SetRow({
       <tr id={detailsId} hidden={!open}>
         <td colSpan={columns.length + 3} className="px-1 pt-2 pb-4">
           <div className="flex flex-col gap-4">
+            {/* Barre chargée : les disques de chaque côté pour la charge saisie. */}
+            {kind === "weight_reps" && (
+              <p className="text-ink-muted text-sm">
+                {platesText(parseDecimal(texts.weight) ?? 0, system)}
+              </p>
+            )}
             <ChoiceGroup
               legend={`Type de la série ${String(number)}`}
               layout="column"
@@ -392,6 +399,7 @@ export function ExerciseCard({
             defaultRest={defaultRest ?? DEFAULT_REST_SECONDS}
             actions={actions}
             onAnnounce={onAnnounce}
+            system={system}
           />
         )}
       </div>

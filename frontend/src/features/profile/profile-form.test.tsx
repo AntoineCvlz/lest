@@ -107,7 +107,7 @@ describe("ProfileForm", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("change la formule du 1RM depuis le profil", async () => {
+  it("change la formule du 1RM et le repos par défaut depuis le profil", async () => {
     const body = capturePut();
     renderWithQuery(
       <ProfileForm
@@ -126,6 +126,10 @@ describe("ProfileForm", () => {
 
     expect(screen.getByRole("radio", { name: "Epley (par défaut)" })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: "Brzycki" }));
+    // Repos par défaut entre les séries, quand l'exercice n'a pas le sien.
+    const rest = screen.getByRole("combobox", { name: /^Repos par défaut entre les séries/ });
+    expect(rest).toHaveValue("120");
+    await user.selectOptions(rest, "90");
     await user.click(screen.getByRole("button", { name: "Enregistrer" }));
 
     await waitFor(() => {
@@ -134,6 +138,7 @@ describe("ProfileForm", () => {
         unit_system: "metric",
         height_m: 1.8,
         one_rm_formula: "brzycki",
+        default_rest_seconds: 90,
       });
     });
   });
