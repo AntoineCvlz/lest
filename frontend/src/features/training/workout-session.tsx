@@ -308,6 +308,9 @@ function ProgramStarts({ onStart }: { onStart: (day: Schemas["ProgramDayDetailOu
       <TextLink href="/exercices" className="self-start">
         Catalogue des exercices
       </TextLink>
+      <TextLink href="/profil/statistiques" className="self-start">
+        Mes statistiques
+      </TextLink>
     </section>
   );
 }

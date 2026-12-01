@@ -25,6 +25,7 @@ export function BarChart({
   summary,
   columnLabel,
   valueLabel,
+  skipEmptyRows = false,
 }: {
   /** Ce que montre le graphique (« Charge max par séance »). */
   title: string;
@@ -36,6 +37,8 @@ export function BarChart({
   columnLabel: string;
   /** En-tête de la colonne des valeurs (« Charge max »). */
   valueLabel: string;
+  /** Tableau sans les barres à zéro (une année de semaines vides serait illisible). */
+  skipEmptyRows?: boolean;
 }) {
   const id = useId();
   const highest = Math.max(0, ...bars.map((bar) => bar.value));
@@ -94,7 +97,9 @@ export function BarChart({
           id={`${id}-tableau`}
           className="text-ink-muted mb-2 text-left text-sm font-semibold"
         >
-          Détail, le plus récent d’abord
+          {skipEmptyRows
+            ? "Détail sans les valeurs nulles, le plus récent d’abord"
+            : "Détail, le plus récent d’abord"}
         </caption>
         <thead>
           <tr className="border-line-subtle border-b">
@@ -107,14 +112,17 @@ export function BarChart({
           </tr>
         </thead>
         <tbody>
-          {bars.toReversed().map((bar) => (
-            <tr key={bar.key} className="border-line-subtle border-b">
-              <th scope="row" className="py-2 pr-3 font-semibold">
-                {bar.label}
-              </th>
-              <td className="py-2 text-right">{bar.valueText}</td>
-            </tr>
-          ))}
+          {bars
+            .filter((bar) => !skipEmptyRows || bar.value > 0)
+            .toReversed()
+            .map((bar) => (
+              <tr key={bar.key} className="border-line-subtle border-b">
+                <th scope="row" className="py-2 pr-3 font-semibold">
+                  {bar.label}
+                </th>
+                <td className="py-2 text-right">{bar.valueText}</td>
+              </tr>
+            ))}
         </tbody>
       </table>
     </div>
