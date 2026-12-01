@@ -42,5 +42,18 @@ test("crée un exercice perso introuvable dans le catalogue, puis le note en sé
   const card = page.getByRole("region", { name: "Poussée de traîneau" });
   await expect(card.getByRole("textbox", { name: "m, série 1" })).toBeVisible();
   await expect(card.getByRole("textbox", { name: "kg, série 1" })).toBeVisible();
+
+  // Sa fiche : il a servi, donc la suppression est refusée et l'archivage proposé.
+  await page.goto("/exercices");
+  await page
+    .getByRole("list", { name: "Mes exercices" })
+    .getByRole("link", { name: /^Poussée de traîneau/ })
+    .click();
+  await page.getByRole("button", { name: "Supprimer" }).click();
+  await page.getByRole("button", { name: "Supprimer définitivement" }).click();
+  await expect(page.getByRole("alert")).toContainText("archivez-le plutôt");
+  await page.getByRole("button", { name: "Archiver" }).click();
+  await expect(page.getByText(/^Exercice archivé/)).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
   expect(cspViolations).toEqual([]);
 });

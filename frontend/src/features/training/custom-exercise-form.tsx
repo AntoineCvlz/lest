@@ -20,6 +20,8 @@ type Exercise = Schemas["ExerciseDetailOut"];
 export const NAME_MISSING = "Saisissez le nom de l’exercice.";
 export const TOO_MANY = "Vous avez atteint 300 exercices perso : archivez-en avant d’en créer.";
 export const NOT_SAVED = "Exercice non enregistré. Vérifiez le réseau et réessayez.";
+export const KIND_LOCKED =
+  "Cet exercice sert déjà dans une séance : ce qu’on note à chaque série ne peut plus changer.";
 const MAX_NAME = 80;
 
 /** Ce qu'on note à chaque série, par type d'exercice (ADR 0017). */
@@ -37,33 +39,36 @@ const KINDS = Object.entries(KIND_LABELS) as [ExerciseKind, string][];
 const CATEGORIES = Object.entries(CATEGORY_LABELS) as [Category, string][];
 
 function failureText(error: unknown): string {
-  return error instanceof CustomExerciseRefused && error.codes.includes("too_many")
-    ? TOO_MANY
-    : NOT_SAVED;
+  if (!(error instanceof CustomExerciseRefused)) return NOT_SAVED;
+  if (error.codes.includes("too_many")) return TOO_MANY;
+  return error.codes.includes("locked") ? KIND_LOCKED : NOT_SAVED;
 }
 
 /**
- * Création d'un exercice perso : nom, ce qu'on note à chaque série, catégorie, muscle et
- * équipement facultatifs. `initialName` reprend la recherche qui n'a rien trouvé.
+ * Création ou modification d'un exercice perso : nom, ce qu'on note à chaque série, catégorie,
+ * muscle et équipement facultatifs. `initialName` reprend la recherche qui n'a rien trouvé ;
+ * `exercise` : l'exercice modifié (son archivage est gardé).
  */
 export function CustomExerciseForm({
   initialName = "",
+  exercise,
   onSaved,
   onCancel,
 }: {
   initialName?: string;
+  exercise?: Exercise;
   onSaved: (exercise: Exercise) => void;
   onCancel: () => void;
 }) {
   const save = useSaveCustomExercise();
   const filters = useExerciseFilters();
   const nameRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(initialName.slice(0, MAX_NAME));
+  const [name, setName] = useState((exercise?.name ?? initialName).slice(0, MAX_NAME));
   const [nameError, setNameError] = useState<string | undefined>();
-  const [kind, setKind] = useState<ExerciseKind>("weight_reps");
-  const [category, setCategory] = useState<Category>("chest");
-  const [muscle, setMuscle] = useState("");
-  const [equipment, setEquipment] = useState("");
+  const [kind, setKind] = useState<ExerciseKind>(exercise?.kind ?? "weight_reps");
+  const [category, setCategory] = useState<Category>(exercise?.category ?? "chest");
+  const [muscle, setMuscle] = useState(String(exercise?.muscles[0]?.id ?? ""));
+  const [equipment, setEquipment] = useState(String(exercise?.equipment[0]?.id ?? ""));
 
   // Le bouton « Créer un exercice » a disparu : le focus va au premier champ.
   useEffect(() => {
@@ -73,7 +78,7 @@ export function CustomExerciseForm({
   return (
     <form
       noValidate
-      aria-label="Nouvel exercice"
+      aria-label={exercise ? `Modifier ${exercise.name}` : "Nouvel exercice"}
       className="flex flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
@@ -85,6 +90,7 @@ export function CustomExerciseForm({
         }
         save.mutate(
           {
+            ...(exercise && { id: exercise.id, isActive: exercise.is_active }),
             name: name.trim(),
             kind,
             category,
@@ -175,7 +181,7 @@ export function CustomExerciseForm({
       </div>
       <div className="flex flex-wrap gap-3">
         <Button type="submit" variant="primary" aria-disabled={save.isPending}>
-          {save.isPending ? "Création…" : "Créer l’exercice"}
+          {save.isPending ? "Enregistrement…" : exercise ? "Enregistrer" : "Créer l’exercice"}
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Annuler
