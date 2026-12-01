@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/exercises/{exercise_id}/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Séances faites avec cet exercice, les plus récentes d'abord */
+        get: operations["apps_training_api_router_read_exercise_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exercises/{exercise_id}/last-sets/": {
         parameters: {
             query?: never;
@@ -905,6 +922,23 @@ export interface components {
             /** Muscles */
             muscles: components["schemas"]["NamedOut"][];
         };
+        /** ExerciseHistoryOut */
+        ExerciseHistoryOut: {
+            /** Items */
+            items: components["schemas"]["ExerciseSessionOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** ExerciseHistoryQuery */
+        ExerciseHistoryQuery: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * Limit
+             * @default 30
+             */
+            limit: number;
+        };
         /** ExerciseOut */
         ExerciseOut: {
             /**
@@ -969,6 +1003,26 @@ export interface components {
         ExerciseRecordsOut: {
             /** History */
             history: components["schemas"]["RecordOut"][];
+        };
+        /**
+         * ExerciseSessionOut
+         * @description Une séance où figure l'exercice, avec ses séries de cet exercice seulement.
+         */
+        ExerciseSessionOut: {
+            /** Sets */
+            sets: components["schemas"]["SetOut"][];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Workout Id
+             * Format: uuid
+             */
+            workout_id: string;
+            /** Workout Name */
+            workout_name: string;
         };
         /** ExerciseSetsOut */
         ExerciseSetsOut: {
@@ -2293,6 +2347,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExerciseDetailOut"];
+                };
+            };
+        };
+    };
+    apps_training_api_router_read_exercise_history: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseHistoryOut"];
                 };
             };
         };

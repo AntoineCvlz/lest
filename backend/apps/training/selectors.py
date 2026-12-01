@@ -184,6 +184,38 @@ def list_workouts(
     return summaries, page.next_cursor
 
 
+def exercise_history(
+    *, owner: User, exercise_id: UUID, cursor: str | None = None, limit: int
+) -> Page[Workout]:
+    """Séances de `owner` où cet exercice a des séries, les plus récentes d'abord, avec
+    seulement les lignes de cet exercice et leurs séries (`workout.exercises.all()`) : onglets
+    Résumé et Historique de la fiche d'exercice. Lève `InvalidCursorError`."""
+    workouts = (
+        Workout.objects.filter(
+            owner=owner, exercises__exercise_id=exercise_id, exercises__sets__isnull=False
+        )
+        .distinct()
+        .prefetch_related(
+            Prefetch(
+                "exercises",
+                queryset=WorkoutExercise.objects.filter(exercise_id=exercise_id)
+                .order_by("position", "created_at")
+                .prefetch_related(
+                    Prefetch(
+                        "sets",
+                        queryset=Set.objects.order_by("position", "performed_at").prefetch_related(
+                            "records"
+                        ),
+                    )
+                ),
+            )
+        )
+    )
+    return paginate(
+        workouts, keys=("started_at", "id"), cursor=cursor, limit=limit, descending=True
+    )
+
+
 def last_sets(
     *, owner: User, exercise_id: UUID, exclude_workout_id: UUID | None = None
 ) -> list[Set]:

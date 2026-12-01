@@ -285,6 +285,25 @@ class ExerciseRecordsOut(Schema):
     history: list[RecordOut]
 
 
+class ExerciseHistoryQuery(Schema):
+    cursor: str | None = None
+    limit: int = Field(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT)
+
+
+class ExerciseSessionOut(Schema):
+    """Une séance où figure l'exercice, avec ses séries de cet exercice seulement."""
+
+    workout_id: UUID
+    workout_name: str
+    started_at: datetime
+    sets: list[SetOut]
+
+
+class ExerciseHistoryOut(Schema):
+    items: list[ExerciseSessionOut]
+    next_cursor: str | None
+
+
 class PlannedSetOut(Schema):
     set_type: SetTypeName
     weight_kg: float | None
@@ -694,6 +713,37 @@ def read_last_sets(
 def read_exercise_records(request: HttpRequest, exercise_id: UUID) -> ExerciseRecordsOut:
     history = selectors.records_history(owner=request_user(request), exercise_id=exercise_id)
     return ExerciseRecordsOut(history=[_record_out(record) for record in history])
+
+
+@router.get(
+    "/exercises/{exercise_id}/history/",
+    response=ExerciseHistoryOut,
+    summary="Séances faites avec cet exercice, les plus récentes d'abord",
+)
+def read_exercise_history(
+    request: HttpRequest, exercise_id: UUID, filters: Query[ExerciseHistoryQuery]
+) -> ExerciseHistoryOut:
+    try:
+        page = selectors.exercise_history(
+            owner=request_user(request),
+            exercise_id=exercise_id,
+            cursor=filters.cursor,
+            limit=filters.limit,
+        )
+    except InvalidCursorError as error:
+        raise _invalid_cursor() from error
+    return ExerciseHistoryOut(
+        items=[
+            ExerciseSessionOut(
+                workout_id=workout.pk,
+                workout_name=workout.name,
+                started_at=workout.started_at,
+                sets=[_set_out(one) for item in workout.exercises.all() for one in item.sets.all()],
+            )
+            for workout in page.items
+        ],
+        next_cursor=page.next_cursor,
+    )
 
 
 @router.delete("/sets/{set_id}/", response={204: None}, summary="Supprimer une série")
