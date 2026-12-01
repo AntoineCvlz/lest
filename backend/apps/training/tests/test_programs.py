@@ -417,6 +417,99 @@ def test_copied_targets_stay_in_the_export_once_the_program_is_gone(
     )
 
 
+# Série prévue exportée : toutes les colonnes, vides sauf celles du type de l'exercice.
+NO_MEASURE = {
+    "set_type": "normal",
+    "weight_kg": None,
+    "reps": None,
+    "duration_s": None,
+    "distance_m": None,
+}
+
+
+def test_the_export_names_the_followed_day_and_keeps_the_copied_planned_sets(
+    alice: Athlete, bench: Exercise
+) -> None:
+    program_id = program(alice, name="PPL")
+    day_id = day(alice, program_id, name="Poussée")
+    planned(alice, day_id, bench, sets=2, reps=8)
+    start_from(alice, day_id)
+
+    [workout] = export_account(alice.user)["workouts"]
+
+    assert (workout["program"], workout["program_day"]) == ("PPL", "Poussée")
+    assert workout["exercises"][0]["planned_sets"] == [{**NO_MEASURE, "reps": 8}] * 2
+
+    # Programme supprimé : la séance n'en garde que les séries prévues recopiées (ADR 0003).
+    alice.delete(f"/programs/{program_id}/")
+    [workout] = export_account(alice.user)["workouts"]
+
+    assert (workout["program"], workout["program_day"]) == (None, None)
+    assert len(workout["exercises"][0]["planned_sets"]) == 2
+
+
+def test_the_export_gives_planned_loads_as_numbers(alice: Athlete, bench: Exercise) -> None:
+    workout_id, item_id = uuid4(), uuid4()
+    assert alice.put(f"/workouts/{workout_id}/", {"started_at": STARTED}).status_code == 201
+    WorkoutExercise.objects.create(
+        id=item_id,
+        workout_id=workout_id,
+        exercise=bench,
+        position=0,
+        planned_sets=[
+            {"set_type": "warmup", "weight_kg": "42.50", "reps": 10},
+            {"set_type": "normal", "distance_m": "1000.0"},
+        ],
+    )
+
+    [workout] = export_account(alice.user)["workouts"]
+
+    assert workout["exercises"][0]["planned_sets"] == [
+        {**NO_MEASURE, "set_type": "warmup", "weight_kg": 42.5, "reps": 10},
+        {**NO_MEASURE, "distance_m": 1000.0},
+    ]
+
+
+def test_the_export_skips_unreadable_planned_sets_without_logging_them(
+    alice: Athlete, bench: Exercise, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Ligne abîmée en base (restauration, migration) : l'export répond quand même, sans rien
+    # inventer, et le journal ne reprend pas la valeur.
+    workout_id = uuid4()
+    assert alice.put(f"/workouts/{workout_id}/", {"started_at": STARTED}).status_code == 201
+    WorkoutExercise.objects.create(
+        id=uuid4(),
+        workout_id=workout_id,
+        exercise=bench,
+        position=0,
+        planned_sets=[
+            ["x"],
+            {"weight_kg": "abc"},
+            {"weight_kg": "NaN"},
+            {"reps": "8"},
+            {"reps": 8},
+        ],
+    )
+
+    [workout] = export_account(alice.user)["workouts"]
+
+    assert workout["exercises"][0]["planned_sets"] == [{**NO_MEASURE, "set_type": None, "reps": 8}]
+    assert "illisible" in caplog.text
+    assert "abc" not in caplog.text
+
+
+def test_the_export_never_names_another_accounts_day(alice: Athlete) -> None:
+    # Invariant tenu par les services ; l'export le revérifie (défense en profondeur).
+    bob = Athlete()
+    workout_id = uuid4()
+    assert alice.put(f"/workouts/{workout_id}/", {"started_at": STARTED}).status_code == 201
+    Workout.objects.filter(pk=workout_id).update(program_day_id=day(bob, program(bob, "Secret")))
+
+    [workout] = export_account(alice.user)["workouts"]
+
+    assert (workout["program"], workout["program_day"]) == (None, None)
+
+
 def test_starting_from_a_day_locks_it() -> None:
     # Une suppression concurrente de la séance type attend la fin du démarrage (sinon 500).
     alice = Athlete()

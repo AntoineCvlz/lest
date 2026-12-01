@@ -14,7 +14,14 @@ from django.core import mail
 from django.db import models
 from django.test import Client
 
-from apps.accounts.gdpr import EXCLUDED_FROM_EXPORT, EXPORTED_MODELS
+from apps.accounts.gdpr import (
+    CATALOGUE_ONLY_MODELS,
+    EXCLUDED_FROM_EXPORT,
+    EXPORTED_FIELDS,
+    EXPORTED_MODELS,
+    NOT_EXPORTED_FIELDS,
+    THIRD_PARTY_MODELS,
+)
 from apps.accounts.models import Goal, Profile, UnitSystem, User
 from apps.accounts.selectors import export_account
 from apps.accounts.services import IncorrectPasswordError, delete_account, save_profile
@@ -47,6 +54,51 @@ def test_every_model_holding_user_data_is_exported_or_explicitly_excluded() -> N
     # Garde-fou des futurs domaines : une table liée au compte doit rejoindre l'export, ou
     # être exclue avec une raison (et être supprimée avec le compte).
     assert related_to_user() == EXPORTED_MODELS | set(EXCLUDED_FROM_EXPORT)
+
+
+def model_fields(label: str) -> set[str]:
+    """Colonnes et M2M déclarées par le modèle (sans les relations inverses)."""
+    return {
+        field.name
+        for field in apps.get_model(label)._meta.get_fields()
+        if not field.auto_created or field.concrete
+    }
+
+
+def held_tables() -> set[str]:
+    """Nos tables exportées et, de proche en proche, leurs tables filles (séances, exercices de
+    séance, séries…) : elles aussi portent les données du compte."""
+    held = EXPORTED_MODELS - THIRD_PARTY_MODELS
+    while True:
+        children = {
+            model._meta.label_lower
+            for model in apps.get_models()
+            for field in model._meta.get_fields()
+            if isinstance(field, models.ForeignKey)
+            and field.model is model
+            and field.related_model._meta.label_lower in held
+            and getattr(field.remote_field, "on_delete", None) is models.CASCADE
+        }
+        children -= set(CATALOGUE_ONLY_MODELS)
+        if children <= held:
+            return held
+        held |= children
+
+
+def test_the_field_registry_covers_every_table_holding_user_data() -> None:
+    assert set(EXPORTED_FIELDS) == held_tables()
+    assert set(NOT_EXPORTED_FIELDS) == held_tables()
+
+
+@pytest.mark.parametrize("label", sorted(EXPORTED_FIELDS))
+def test_every_field_is_exported_or_excluded_with_a_reason(label: str) -> None:
+    # Garde-fou des nouvelles colonnes : une donnée ajoutée à une table exportée rejoint l'export,
+    # ou son exclusion est justifiée dans `gdpr.NOT_EXPORTED_FIELDS`.
+    exported, excluded = EXPORTED_FIELDS[label], set(NOT_EXPORTED_FIELDS[label])
+
+    assert exported.isdisjoint(excluded)
+    assert exported | excluded == model_fields(label)
+    assert all(NOT_EXPORTED_FIELDS[label].values())
 
 
 def test_user_data_is_deleted_with_the_account() -> None:

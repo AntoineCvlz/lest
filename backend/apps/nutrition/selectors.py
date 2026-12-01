@@ -66,6 +66,8 @@ def export_custom_foods(*, owner: User) -> list[dict[str, Any]]:
             "carbs_100g": number(food.carbs_100g),
             "fat_100g": number(food.fat_100g),
             "serving_g": number(food.serving_g),
+            # Aliment perso retiré : gardé pour l'historique, plus proposé à la saisie.
+            "is_active": food.is_active,
         }
         for food in Food.objects.filter(owner=owner)
     ]

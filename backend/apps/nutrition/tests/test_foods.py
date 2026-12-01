@@ -239,8 +239,22 @@ def test_custom_foods_are_exported_and_deleted_with_the_account() -> None:
 
     user = make_verified_user()
     custom(user, "Gâteau maison")
+    # Un aliment perso retiré reste dans l'export, marqué comme tel.
+    retired = custom(user, "Ancienne recette")
+    Food.objects.filter(pk=retired.pk).update(is_active=False)
 
-    assert export_account(user)["custom_foods"] == [
+    exported = sorted(export_account(user)["custom_foods"], key=lambda food: food["name"])
+    assert exported == [
+        {
+            "name": "Ancienne recette",
+            "brand": "",
+            "kcal_100g": 100.0,
+            "protein_100g": None,
+            "carbs_100g": None,
+            "fat_100g": None,
+            "serving_g": None,
+            "is_active": False,
+        },
         {
             "name": "Gâteau maison",
             "brand": "",
@@ -249,7 +263,8 @@ def test_custom_foods_are_exported_and_deleted_with_the_account() -> None:
             "carbs_100g": None,
             "fat_100g": None,
             "serving_g": None,
-        }
+            "is_active": True,
+        },
     ]
     delete_account(user=user, password=TEST_PASSWORD)
     assert not Food.objects.filter(source=FoodSource.CUSTOM).exists()
