@@ -230,3 +230,31 @@ export function useSaveAsRoutine() {
       ),
   );
 }
+
+export type LibraryRoutine = Schemas["LibraryRoutineOut"];
+
+/** Programmes prêts à l'emploi (« Explorer ») : contenu fixe, relu rarement. */
+export function useRoutineLibrary() {
+  return useQuery({
+    queryKey: [...PROGRAMS_KEY, "library"],
+    queryFn: async (): Promise<LibraryRoutine[]> => {
+      const { data, response } = await fetchClient.GET("/api/v1/routine-library/");
+      if (!data) throw new WorkoutRequestFailed(response.status);
+      return data;
+    },
+    retry: false,
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
+/** Recopie un programme de la bibliothèque dans un nouveau dossier (identifiant du client). */
+export function useSaveLibraryRoutine() {
+  return useProgramWrite(({ key, programId = newId() }: { key: string; programId?: string }) =>
+    expect(
+      fetchClient.POST("/api/v1/routine-library/{key}/save/", {
+        params: { path: { key } },
+        body: { program_id: programId },
+      }),
+    ),
+  );
+}
