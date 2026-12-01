@@ -2,23 +2,22 @@ import type { Metadata } from "next";
 
 import { TextLink } from "@/features/auth/text-link";
 import { ExerciseLibrary } from "@/features/training/exercise-library";
+import { PageHeader } from "@/shared/ui/page-header";
 
 export const metadata: Metadata = { title: "Exercices" };
 
 export default function ExercisesPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 pt-8 pb-10 sm:pt-16">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-[30px] leading-[1.05] font-extrabold type-title">Exercices</h1>
-        <p className="text-ink-muted">
-          Catalogue illustré issu de RepDB. Les noms d’exercices sont en anglais pour l’instant.
-        </p>
-      </div>
+      <PageHeader
+        title="Exercices"
+        back={{ href: "/seance", label: "Revenir à la séance" }}
+        description="Catalogue illustré issu de RepDB. Les noms d’exercices sont en anglais pour l’instant."
+      />
       <ExerciseLibrary />
-      <p className="flex flex-wrap gap-x-6">
-        <TextLink href="/sources">Sources et licences</TextLink>
-        <TextLink href="/">Revenir à l’accueil</TextLink>
-      </p>
+      <TextLink href="/sources" className="self-start">
+        Sources et licences
+      </TextLink>
     </main>
   );
 }

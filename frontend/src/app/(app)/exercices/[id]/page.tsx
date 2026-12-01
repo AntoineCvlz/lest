@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
-import { TextLink } from "@/features/auth/text-link";
 import { ExerciseSheet } from "@/features/training/exercise-sheet";
+import { BackLink } from "@/shared/ui/back-link";
 
 export const metadata: Metadata = { title: "Exercice" };
 
@@ -9,10 +9,8 @@ export const metadata: Metadata = { title: "Exercice" };
 export default async function ExercisePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 pt-8 pb-10 sm:pt-16">
-      <TextLink href="/exercices" className="self-start">
-        Tous les exercices
-      </TextLink>
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-5 pt-8 pb-10 sm:pt-16">
+      <BackLink href="/exercices" label="Revenir aux exercices" />
       <ExerciseSheet id={id} />
     </main>
   );

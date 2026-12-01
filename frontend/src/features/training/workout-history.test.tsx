@@ -172,6 +172,7 @@ describe("WorkoutDetail", () => {
     renderWithQuery(<WorkoutDetail id={ID} />);
 
     expect(await screen.findByText(WORKOUT_NOT_FOUND)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Revenir aux séances" })).toBeVisible();
+    // Titre de repli : la page garde son h1 (navigation par titres).
+    expect(screen.getByRole("heading", { level: 1, name: "Séance passée" })).toBeVisible();
   });
 });

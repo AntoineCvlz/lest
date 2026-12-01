@@ -64,8 +64,12 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    /* Un élément atteint au clavier ne se cache jamais sous la barre d'onglets fixe (2.4.11). */
-    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    /* Un élément atteint au clavier ne se cache jamais sous la barre d'onglets fixe (2.4.11) :
+       hauteur mesurée par `AppTabs` (deux rangées avec le texte agrandi), une rangée sinon, plus
+       la place du contour de focus. */
+    scroll-padding-bottom: calc(
+      var(--tabs-height, calc(4rem + env(safe-area-inset-bottom))) + 0.5rem
+    );
   }
 
   body {

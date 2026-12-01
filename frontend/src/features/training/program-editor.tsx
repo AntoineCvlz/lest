@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState, type SyntheticEvent } from "react";
 
-import { TextLink } from "@/features/auth/text-link";
 import { useProfile } from "@/features/profile/use-profile";
 import type { Schemas } from "@/shared/api/client";
 import { useHydrated } from "@/shared/lib/use-hydrated";
@@ -278,10 +277,10 @@ export function ProgramEditor({ id }: { id: string }) {
   if (programs.isError || program === null) {
     return (
       <div className="flex flex-col gap-4">
+        <h1 className="type-title text-[30px] leading-[1.05] font-extrabold">Programme</h1>
         <div role="alert">
           <Alert>{programs.isError ? PROGRAMS_UNAVAILABLE : PROGRAM_NOT_FOUND}</Alert>
         </div>
-        <TextLink href="/seance/programmes">Revenir aux programmes</TextLink>
       </div>
     );
   }

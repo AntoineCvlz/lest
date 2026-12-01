@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 const ICON =
   "size-6 fill-none stroke-current stroke-2 [stroke-linecap:round] [stroke-linejoin:round]";
@@ -81,9 +81,14 @@ const BAR = "border-t pb-[env(safe-area-inset-bottom)]";
  * exactement sa hauteur : avec un texte agrandi, les onglets passent à la ligne, la barre grandit
  * et la réserve avec elle, sans que la fin de la page passe dessous (WCAG 1.4.4). Le double est
  * masqué (`invisible`, `aria-hidden`) : ni lu, ni focalisable.
+ *
+ * Sur une sous-page, l'onglet parent porte `aria-current="true"` (section courante) et non
+ * `"page"` : la page affichée n'est pas celle de l'onglet.
  */
 export function AppTabs() {
   const pathname = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  useTabsHeight(nav);
 
   return (
     <>
@@ -98,6 +103,7 @@ export function AppTabs() {
         </div>
       </div>
       <nav
+        ref={nav}
         aria-label="Navigation principale"
         className={`border-line-subtle bg-ground fixed inset-x-0 bottom-0 ${BAR}`}
       >
@@ -107,11 +113,12 @@ export function AppTabs() {
             const covers = (root: string) =>
               pathname === root || (root !== "/" && pathname.startsWith(`${root}/`));
             const current = covers(tab.href) || (tab.also ?? []).some(covers);
+            const exact = pathname === tab.href;
             return (
               <li key={tab.href} className={CELL}>
                 <Link
                   href={tab.href}
-                  aria-current={current ? "page" : undefined}
+                  aria-current={exact ? "page" : current ? "true" : undefined}
                   className={[ITEM, current ? "text-ink" : "text-ink-muted"].join(" ")}
                 >
                   {tab.icon}
@@ -130,4 +137,32 @@ export function AppTabs() {
       </nav>
     </>
   );
+}
+
+/**
+ * Publie la hauteur réelle de la barre dans `--tabs-height`, sur `<html>`, que
+ * `scroll-padding-bottom` utilise : avec le texte agrandi, la barre passe sur deux rangées et un
+ * élément atteint au clavier ne doit pas se cacher dessous (WCAG 2.4.11). Écrit par le CSSOM,
+ * que la CSP à nonce n'interdit pas (contrairement à un attribut `style` rendu par le serveur).
+ */
+function useTabsHeight(nav: RefObject<HTMLElement | null>) {
+  // Mesure avant le premier affichage : pas de rendu avec la hauteur d'une seule rangée.
+  useLayoutEffect(() => {
+    const element = nav.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => {
+      root.style.setProperty(
+        "--tabs-height",
+        `${String(element.getBoundingClientRect().height)}px`,
+      );
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--tabs-height");
+    };
+  }, [nav]);
 }

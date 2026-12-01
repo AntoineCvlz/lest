@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { TextLink } from "@/features/auth/text-link";
 import { useProfile } from "@/features/profile/use-profile";
 import type { Schemas } from "@/shared/api/client";
 import type { UnitSystem } from "@/shared/lib/units";
@@ -142,13 +141,13 @@ export function ExerciseSheet({ id }: { id: string }) {
   if (exercise.isError || exercise.data === null) {
     return (
       <div className="flex flex-col gap-4">
+        <h1 className="type-title text-[30px] leading-[1.05] font-extrabold">Exercice</h1>
         <p
           role="alert"
           className="rounded-control border-danger text-danger border p-4 font-semibold"
         >
           {exercise.isError ? SHEET_UNAVAILABLE : EXERCISE_NOT_FOUND}
         </p>
-        <TextLink href="/exercices">Revenir aux exercices</TextLink>
       </div>
     );
   }
