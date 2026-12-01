@@ -18,7 +18,7 @@ from apps.accounts.models import User
 from apps.accounts.selectors import get_one_rm_formula
 from apps.accounts.services import lock_account
 
-from . import repdb
+from . import library, repdb, selectors
 from .cardio import CARDIO_EXERCISES, LEST_PREFIX
 from .images import FORMAT_VERSION, ImageRejectedError, NormalizedImage, normalize
 from .measures import COLUMNS, MEASURES, OPTIONAL, RECORDS, WORKING_TYPES
@@ -1248,3 +1248,52 @@ def _delete_file_if_unused(name: str) -> None:
     # Plusieurs images identiques partagent un fichier (même empreinte).
     if not ExerciseImage.objects.filter(file=name).exists():
         default_storage.delete(name)
+
+
+def library_id(program_id: UUID, *parts: object) -> UUID:
+    """Identifiant d'une ligne recopiée de la bibliothèque dans le dossier `program_id` : stable
+    (un rejeu retrouve les mêmes lignes) et au format v4 (ADR 0003)."""
+    digest = hashlib.sha256(
+        program_id.bytes + "/".join(str(part) for part in parts).encode()
+    ).digest()
+    return UUID(bytes=digest[:16], version=4)
+
+
+def save_library_routine(*, owner: User, key: str, program_id: UUID) -> Program:
+    """« Explorer » : recopie le programme `key` de la bibliothèque dans un nouveau dossier
+    `program_id` de `owner` (routines, exercices, séries prévues de N répétitions, charges à
+    trouver en séance). Rejouable : mêmes identifiants, rien en double, rien de réécrit. Les
+    exercices absents du catalogue sont omis. Lève `NotFoundError` pour une clé inconnue."""
+    routine = library.BY_KEY.get(key)
+    if routine is None:
+        raise NotFoundError
+    catalog = selectors.library_exercises(library.SOURCE_IDS)
+    with transaction.atomic():
+        program, _ = put_program(owner=owner, program_id=program_id, name=routine.name)
+        for day_index, day in enumerate(routine.days):
+            day_id = library_id(program_id, key, day_index)
+            put_program_day(
+                owner=owner,
+                day_id=day_id,
+                program_id=program_id,
+                name=day.name,
+                position=day_index,
+            )
+            position = 0
+            for index, planned in enumerate(day.exercises):
+                exercise = catalog.get(planned.source_id)
+                if exercise is None:
+                    continue
+                put_program_exercise(
+                    owner=owner,
+                    program_exercise_id=library_id(program_id, key, day_index, index),
+                    day_id=day_id,
+                    exercise_id=exercise.pk,
+                    position=position,
+                    initial_sets=[
+                        PlannedSetValues(position=set_index, reps=planned.reps)
+                        for set_index in range(planned.sets)
+                    ],
+                )
+                position += 1
+    return program

@@ -672,3 +672,12 @@ def training_stats(*, owner: User, start: date, end: date) -> TrainingStats:
         exercises=exercises,
         records=records,
     )
+
+
+def library_exercises(source_ids: tuple[str, ...]) -> dict[str, Exercise]:
+    """Exercices actifs du catalogue désignés par la bibliothèque de programmes, par
+    `source_id` ; ceux qui manquent au catalogue importé sont absents."""
+    rows = Exercise.objects.filter(
+        owner__isnull=True, is_active=True, source_id__in=source_ids
+    ).prefetch_related("images")
+    return {row.source_id: row for row in rows if row.source_id}
