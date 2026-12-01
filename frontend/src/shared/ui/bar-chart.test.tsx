@@ -45,4 +45,20 @@ describe("BarChart", () => {
 
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(1);
   });
+
+  it("peut omettre les lignes à zéro du tableau, pas les barres", () => {
+    render(
+      <BarChart
+        title="Durée par semaine"
+        bars={[...BARS, { key: "d", label: "24 nov.", value: 0, valueText: "0 min" }]}
+        summary="Cette semaine : 0 min"
+        columnLabel="Semaine du"
+        valueLabel="Durée"
+        skipEmptyRows
+      />,
+    );
+
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(4);
+    expect(document.querySelectorAll("rect")).toHaveLength(4);
+  });
 });

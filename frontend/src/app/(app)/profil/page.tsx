@@ -10,6 +10,9 @@ export const metadata: Metadata = { title: "Profil" };
 export default function ProfilePage() {
   return (
     <AuthPage title="Profil" footer={<TextLink href="/">Revenir à l’accueil</TextLink>}>
+      <TextLink href="/profil/statistiques" className="self-start">
+        Mes statistiques
+      </TextLink>
       <ProfileEditor />
       <NutritionTargets />
     </AuthPage>

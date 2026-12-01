@@ -43,6 +43,13 @@ test("le Bilan accueille le compte, puis reflète une pesée et une séance de c
   await expect(page.getByText(/^Cette semaine : 1 séance, \d+\smin\.$/)).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
 
+  // Statistiques du profil : la séance de course compte, le jour est coché au calendrier.
+  await page.goto("/profil/statistiques");
+  await expect(page.getByText("Séances", { exact: true }).locator("+ dd")).toHaveText("1");
+  await expect(page.getByText(/ : 1 jour entraîné$/)).toBeVisible();
+  expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
+  await page.goto("/");
+
   // Le compte reste sur l'accueil : la déconnexion efface le Bilan.
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByText("Vous n’êtes pas connecté.")).toBeVisible();
