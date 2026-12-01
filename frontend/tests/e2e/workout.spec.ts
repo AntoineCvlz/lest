@@ -58,7 +58,11 @@ test("démarre une séance, ajoute un exercice, saisit une série et la termine"
 
   // Options de l'exercice : note et repos propres, gardés au rechargement.
   await card.getByRole("button", { name: "Options de Barbell Bench Press" }).click();
-  await card.getByRole("textbox", { name: "Note de l’exercice" }).fill("Banc cran 3");
+  const note = card.getByRole("textbox", { name: "Note de l’exercice" });
+  await note.fill("Banc cran 3");
+  // Enregistrée en quittant le champ, comme les séries.
+  await note.blur();
+  await expect(page.getByText("Note enregistrée.")).toBeVisible();
   await card.getByRole("combobox", { name: "Repos après chaque série" }).selectOption("60");
   await expect(page.getByText("Repos de Barbell Bench Press : 1 min.")).toBeVisible();
   expect((await makeAxeBuilder().analyze()).violations).toEqual([]);
