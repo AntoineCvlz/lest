@@ -19,6 +19,7 @@ from apps.training.models import (
 )
 from apps.training.tests.factories import make_exercise
 from apps.training.tests.test_workouts_api import STARTED, Athlete, set_body
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -319,7 +320,7 @@ def test_programs_are_in_the_data_export(alice: Athlete, bench: Exercise) -> Non
     day_id = day(alice, program(alice))
     planned(alice, day_id, bench, sets=3, reps=10)
 
-    exported = export_account(alice.user)["programs"]
+    exported = without_stamps(export_account(alice.user)["programs"])
 
     assert exported == [
         {

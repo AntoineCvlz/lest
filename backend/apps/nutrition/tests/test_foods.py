@@ -15,6 +15,7 @@ from apps.accounts.tests.auth import bearer, login
 from apps.accounts.tests.factories import make_verified_user
 from apps.nutrition import ciqual, selectors, services
 from apps.nutrition.models import Food, FoodSource
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -243,7 +244,9 @@ def test_custom_foods_are_exported_and_deleted_with_the_account() -> None:
     retired = custom(user, "Ancienne recette")
     Food.objects.filter(pk=retired.pk).update(is_active=False)
 
-    exported = sorted(export_account(user)["custom_foods"], key=lambda food: food["name"])
+    exported = sorted(
+        without_stamps(export_account(user)["custom_foods"]), key=lambda food: food["name"]
+    )
     assert exported == [
         {
             "name": "Ancienne recette",

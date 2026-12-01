@@ -21,6 +21,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncWeek
 from django.utils import timezone
 
 from apps.accounts.models import User
+from common.export import write_stamps
 from common.pagination import Page, paginate
 
 from .cardio import LEST_PREFIX
@@ -115,6 +116,7 @@ def export_custom_exercises(*, owner: User) -> list[dict[str, Any]]:
             "secondary_muscles": [muscle.name for muscle in exercise.secondary_muscles.all()],
             "equipment": [item.name for item in exercise.equipment.all()],
             "is_active": exercise.is_active,
+            **write_stamps(exercise),
         }
         for exercise in list_custom_exercises(owner=owner)
     ]
@@ -387,6 +389,7 @@ def export_programs(*, owner: User) -> list[dict[str, Any]]:
     return [
         {
             "name": program.name,
+            **write_stamps(program),
             "days": [
                 {
                     "name": day.name,
@@ -441,6 +444,7 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
             "note": workout.note,
             "avg_heart_rate": _whole(workout.avg_heart_rate),
             "feeling": _whole(workout.feeling),
+            **write_stamps(workout),
             # Programme et séance type suivis, tant qu'ils existent (la séance leur survit) :
             # leurs noms actuels. Propriétaire revérifié (défense en profondeur).
             **_followed_day(workout, owner),
@@ -454,6 +458,7 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
                     "target_sets": item.target_sets,
                     "target_reps": item.target_reps,
                     "planned_sets": _planned_sets_export(item.planned_sets),
+                    **write_stamps(item),
                     "sets": [
                         {
                             "set_type": one.set_type,
@@ -463,6 +468,7 @@ def export_workouts(*, owner: User) -> list[dict[str, Any]]:
                             "distance_m": _number(one.distance_m),
                             "rpe": _number(one.rpe),
                             "performed_at": one.performed_at.isoformat(),
+                            **write_stamps(one),
                         }
                         for one in item.sets.all()
                     ],

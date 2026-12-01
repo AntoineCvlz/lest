@@ -17,6 +17,7 @@ from apps.accounts.tests.factories import TEST_PASSWORD, make_verified_user
 from apps.training import services
 from apps.training.models import Exercise, Set, Workout, WorkoutExercise
 from apps.training.tests.factories import make_exercise
+from common.tests.export import without_stamps
 
 pytestmark = pytest.mark.django_db
 
@@ -298,7 +299,7 @@ def test_the_export_contains_the_workouts(alice: Athlete, bench: Exercise) -> No
     _, item_id = start(alice, bench)
     alice.put(f"/sets/{uuid4()}/", set_body(item_id))
 
-    [workout] = export_account(alice.user)["workouts"]
+    [workout] = without_stamps(export_account(alice.user)["workouts"])
 
     assert workout["exercises"][0]["exercise"] == "Développé couché"
     assert workout["exercises"][0]["sets"][0] | {"performed_at": None} == {
