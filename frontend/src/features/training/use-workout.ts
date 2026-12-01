@@ -145,6 +145,7 @@ async function putWorkout(
   account: string | null,
   workout: WorkoutOut,
   details?: FinishWorkoutVariables["details"],
+  copyOf?: string,
 ): Promise<WorkoutOut> {
   const { data, response } = await fetchClient.PUT("/api/v1/workouts/{workout_id}/", {
     params: { path: { workout_id: workout.id } },
@@ -154,6 +155,7 @@ async function putWorkout(
       ended_at: workout.ended_at,
       // Lue par l'API à la création seulement : ses exercices et cibles sont alors recopiés.
       ...(workout.program_day_id && { program_day_id: workout.program_day_id }),
+      ...(copyOf && { copy_of_workout_id: copyOf }),
       ...details,
     },
   });
@@ -170,7 +172,7 @@ export function registerWorkoutWrites(queryClient: QueryClient): void {
     ...queuedWrite(START_REFUSED),
     mutationFn: async (variables) => {
       assertStillQueued(queryClient, variables);
-      return putWorkout(variables.account, variables.workout);
+      return putWorkout(variables.account, variables.workout, undefined, variables.copyOf);
     },
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ONGOING_KEY, exact: true });
@@ -294,14 +296,14 @@ export function useStartWorkout() {
   });
   return {
     ...mutation,
-    mutate: async (day?: Schemas["ProgramDayDetailOut"]): Promise<void> => {
+    mutate: async (day?: Schemas["ProgramDayDetailOut"], copyOf?: WorkoutDetail): Promise<void> => {
       const workout: WorkoutOut = {
         id: newId(),
         started_at: new Date().toISOString(),
         ended_at: null,
         program_day_id: day?.id ?? null,
-        // Nom de la séance type, comme l'API à la création (ADR 0017).
-        name: day?.name ?? "",
+        // Nom de la séance type ou de la séance copiée, comme l'API à la création (ADR 0017).
+        name: day?.name ?? copyOf?.name ?? "",
         note: null,
         avg_heart_rate: null,
         feeling: null,
@@ -335,7 +337,38 @@ export function useStartWorkout() {
           sets: [],
         })),
       );
-      mutation.mutate({ account, workout, exercises });
+      const copied = await Promise.all(
+        (copyOf?.exercises ?? []).map(async (item) => {
+          // Séries faites devenues prévues, comme l'API (`_copied_from_workout`).
+          const done = item.sets.toSorted((a, b) => a.position - b.position);
+          const working = done.filter((one) => one.set_type !== "warmup");
+          const reps = working.find((one) => one.reps !== null)?.reps ?? null;
+          return {
+            ...item,
+            id: await copiedExerciseId(workout.id, item.id),
+            workout_id: workout.id,
+            planned_sets:
+              done.length > 0
+                ? done.map(({ set_type, weight_kg, reps, duration_s, distance_m }) => ({
+                    set_type,
+                    weight_kg,
+                    reps,
+                    duration_s,
+                    distance_m,
+                  }))
+                : item.planned_sets,
+            target_sets: working.length > 0 && reps !== null ? working.length : null,
+            target_reps: working.length > 0 ? reps : null,
+            sets: [],
+          };
+        }),
+      );
+      mutation.mutate({
+        account,
+        workout,
+        exercises: [...exercises, ...copied],
+        ...(copyOf && { copyOf: copyOf.id }),
+      });
     },
   };
 }

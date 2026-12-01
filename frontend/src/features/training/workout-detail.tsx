@@ -7,6 +7,7 @@ import { useProfile } from "@/features/profile/use-profile";
 
 import { durationText, recordsLine, setLine, weightText } from "./format";
 import { useWorkout } from "./use-workout";
+import { WorkoutActions } from "./workout-actions";
 import { WORKOUT_DAY } from "./workout-history";
 
 export const WORKOUT_NOT_FOUND = "Séance introuvable.";
@@ -62,6 +63,7 @@ export function WorkoutDetail({ id }: { id: string }) {
           ].join(", ")}
         </p>
       </div>
+      {detail.ended_at && detail.exercises.length > 0 && <WorkoutActions workout={detail} />}
       {detail.exercises.length === 0 && <p>Aucun exercice dans cette séance.</p>}
       {detail.exercises.map((item) => (
         <section

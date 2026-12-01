@@ -9,6 +9,9 @@ import { durationText, setLine } from "./format";
 import { WORKOUT_NOT_FOUND, WorkoutDetail } from "./workout-detail";
 import { HISTORY_UNAVAILABLE, NO_HISTORY, WorkoutHistory } from "./workout-history";
 
+// Actions d'une séance passée (copie, routine) : elles naviguent.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 const ID = "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed";
 
 function summary(id: string, day: number, overrides: object = {}) {
@@ -156,8 +159,9 @@ describe("WorkoutDetail", () => {
         .getAllByRole("listitem")
         .map((row) => row.textContent),
     ).toEqual(["Série 1 : 80 kg × 8", "Série 2 : 80 kg × 8Record : charge max"]);
-    // Lecture seule : rien à modifier depuis l'historique.
-    expect(screen.queryByRole("button")).toBeNull();
+    // Séries en lecture seule ; seules la copie et l'enregistrement comme routine sont proposés.
+    expect(within(exercise).queryByRole("button")).toBeNull();
+    expect(screen.getByRole("button", { name: "Copier la séance" })).toBeVisible();
   });
 
   it("signale une séance introuvable", async () => {

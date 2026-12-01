@@ -207,3 +207,26 @@ export function useUpdateRoutine() {
     return data;
   });
 }
+
+/** « Enregistrer comme routine » : une nouvelle routine du dossier, tirée d'une séance passée. */
+export function useSaveAsRoutine() {
+  return useProgramWrite(
+    ({
+      workoutId,
+      programId,
+      dayId = newId(),
+      name,
+    }: {
+      workoutId: string;
+      programId: string;
+      dayId?: string;
+      name: string;
+    }) =>
+      expect(
+        fetchClient.POST("/api/v1/workouts/{workout_id}/save-as-routine/", {
+          params: { path: { workout_id: workoutId } },
+          body: { program_id: programId, day_id: dayId, name },
+        }),
+      ),
+  );
+}
