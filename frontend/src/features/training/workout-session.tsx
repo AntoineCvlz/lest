@@ -14,6 +14,7 @@ import { Button } from "@/shared/ui/button";
 import { ExerciseCard } from "./exercise-card";
 import { ExerciseLibrary } from "./exercise-library";
 import type { ExerciseActions } from "./exercise-menu";
+import { FinishWorkout, recapOf, recapText, type WorkoutRecap } from "./finish-workout";
 import { RestNotificationToggle, RestTimer } from "./rest-timer";
 import { RoutineUpdate } from "./routine-update";
 import { SessionStats } from "./session-stats";
@@ -50,7 +51,7 @@ function OngoingWorkout({
 }: {
   ongoing: Schemas["WorkoutOut"];
   /** `online` : envoyée tout de suite, ou gardée sur l'appareil. */
-  onFinished: (online: boolean, workout: Schemas["WorkoutOut"]) => void;
+  onFinished: (online: boolean, workout: Schemas["WorkoutOut"], recap: WorkoutRecap) => void;
 }) {
   const workout = useWorkout(ongoing.id);
   const add = useAddExercise(workout.data);
@@ -231,27 +232,22 @@ function OngoingWorkout({
       >
         Ajouter un exercice
       </Button>
-      {confirming ? (
-        <div className="flex flex-col gap-3">
-          <p className="font-semibold">Terminer la séance maintenant ?</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
-              Continuer
-            </Button>
-            <Button
-              onClick={() => {
-                finish.mutate(ongoing);
-                onFinished(onlineManager.isOnline(), ongoing);
-              }}
-            >
-              Terminer
-            </Button>
-          </div>
-        </div>
+      {confirming && workout.data ? (
+        <FinishWorkout
+          workout={workout.data}
+          system={system}
+          onCancel={() => {
+            setConfirming(false);
+          }}
+          onFinish={(details) => {
+            finish.mutate(ongoing, details);
+            onFinished(
+              onlineManager.isOnline(),
+              ongoing,
+              recapOf(workout.data, details.name, Date.now()),
+            );
+          }}
+        />
       ) : (
         <Button
           block
@@ -332,6 +328,8 @@ function SessionScreen() {
   const start = useStartWorkout();
   // Séance terminée : texte annoncé (envoyée, ou gardée sur l'appareil).
   const [finished, setFinished] = useState("");
+  // Bilan de la séance terminée, montré avec le message.
+  const [recap, setRecap] = useState<WorkoutRecap | null>(null);
   // Séance terminée suivie d'une routine : proposer de la mettre à jour.
   const [routine, setRoutine] = useState<{ workoutId: string; name: string } | null>(null);
 
@@ -362,8 +360,9 @@ function SessionScreen() {
     return (
       <OngoingWorkout
         ongoing={ongoing.data}
-        onFinished={(online, workout) => {
+        onFinished={(online, workout, done) => {
           setFinished(online ? FINISHED : FINISHED_OFFLINE);
+          setRecap(done);
           setRoutine(workout.program_day_id ? { workoutId: workout.id, name: workout.name } : null);
         }}
       />
@@ -376,6 +375,19 @@ function SessionScreen() {
       <p role="status" className="empty:hidden">
         {finished}
       </p>
+      {finished !== "" && recap && (
+        <section
+          aria-labelledby="bilan-seance"
+          className="bg-surface flex flex-col gap-1 rounded-[14px] p-4"
+        >
+          <h2 id="bilan-seance" className="type-title text-[22px] font-extrabold">
+            {recap.name}
+          </h2>
+          <p className="text-ink-muted [font-variant-numeric:tabular-nums]">
+            {recapText(recap, profile.data?.unit_system ?? "metric")}
+          </p>
+        </section>
+      )}
       {routine && <RoutineUpdate workoutId={routine.workoutId} routineName={routine.name} />}
       <p className="text-ink-muted">Aucune séance en cours.</p>
       <Button
