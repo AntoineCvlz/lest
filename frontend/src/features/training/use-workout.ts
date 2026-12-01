@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, type QueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { useAccount } from "@/features/offline/account";
 import {
@@ -15,15 +16,21 @@ import { withPendingSets } from "./pending-sets";
 import {
   ADD_EXERCISE,
   applyAddExercise,
+  applyRemoveExercise,
+  applyUpdateExercise,
   copiedExerciseId,
   FINISH_WORKOUT,
   pendingStart,
+  REMOVE_EXERCISE,
   START_WORKOUT,
   startedWorkout,
+  UPDATE_EXERCISE,
   withPendingWorkout,
   type AddExerciseVariables,
   type FinishWorkoutVariables,
+  type RemoveExerciseVariables,
   type StartWorkoutVariables,
+  type UpdateExerciseVariables,
 } from "./pending-workouts";
 import { WORKOUTS_KEY } from "./query-keys";
 
@@ -109,6 +116,8 @@ export function newId(): string {
 export const START_REFUSED = "Séance refusée par le serveur : elle n’a pas été enregistrée.";
 export const ADD_REFUSED = "Exercice refusé par le serveur : il n’a pas été ajouté.";
 export const FINISH_REFUSED = "Fin de séance refusée par le serveur : la séance reste en cours.";
+export const UPDATE_REFUSED = "Modification d’exercice refusée par le serveur : elle est annulée.";
+export const REMOVE_REFUSED = "Retrait d’exercice refusé par le serveur : l’exercice reste.";
 
 /** Montre tout de suite une saisie dans la séance en cache. */
 export async function showInWorkout(
@@ -193,6 +202,59 @@ export function registerWorkoutWrites(queryClient: QueryClient): void {
       ),
     onSettled: (_data, _error, { item }) => {
       refreshWorkout(queryClient, item.workout_id);
+    },
+  });
+  queryClient.setMutationDefaults<unknown, Error, UpdateExerciseVariables>(UPDATE_EXERCISE, {
+    ...queuedWrite(UPDATE_REFUSED),
+    mutationFn: async (variables) => {
+      assertStillQueued(queryClient, variables);
+      const { account, item } = variables;
+      const { data, response } = await fetchClient.PUT(
+        "/api/v1/workout-exercises/{workout_exercise_id}/",
+        {
+          params: { path: { workout_exercise_id: item.id } },
+          headers: accountHeaders(account),
+          body: {
+            workout_id: item.workout_id,
+            exercise_id: item.exercise_id,
+            position: item.position,
+            rest_seconds: item.rest_seconds,
+            superset: item.superset,
+            note: item.note,
+          },
+        },
+      );
+      if (!data) throw new WorkoutRequestFailed(response.status);
+      return data;
+    },
+    onMutate: (variables) =>
+      showInWorkout(queryClient, variables.item.workout_id, (workout) =>
+        applyUpdateExercise(workout, variables),
+      ),
+    onSettled: (_data, _error, { item }) => {
+      refreshWorkout(queryClient, item.workout_id);
+    },
+  });
+  queryClient.setMutationDefaults<unknown, Error, RemoveExerciseVariables>(REMOVE_EXERCISE, {
+    ...queuedWrite(REMOVE_REFUSED),
+    mutationFn: async (variables) => {
+      assertStillQueued(queryClient, variables);
+      const { response } = await fetchClient.DELETE(
+        "/api/v1/workout-exercises/{workout_exercise_id}/",
+        {
+          params: { path: { workout_exercise_id: variables.itemId } },
+          headers: accountHeaders(variables.account),
+        },
+      );
+      if (response.status !== 204) throw new WorkoutRequestFailed(response.status);
+      return null;
+    },
+    onMutate: (variables) =>
+      showInWorkout(queryClient, variables.workoutId, (workout) =>
+        applyRemoveExercise(workout, variables),
+      ),
+    onSettled: (_data, _error, { workoutId }) => {
+      refreshWorkout(queryClient, workoutId);
     },
   });
   queryClient.setMutationDefaults<WorkoutOut, Error, FinishWorkoutVariables>(FINISH_WORKOUT, {
@@ -316,6 +378,52 @@ export function useFinishWorkout() {
     ...mutation,
     mutate: (workout: WorkoutOut) => {
       mutation.mutate({ account, workout: { ...workout, ended_at: new Date().toISOString() } });
+    },
+  };
+}
+
+/**
+ * Modifie des exercices de la séance, en file (ADR 0015) : chaque ligne est envoyée complète.
+ * Plusieurs à la fois pour un déplacement (deux places échangées) ou un superset.
+ */
+export function useUpdateExercises() {
+  const account = useAccount();
+  const mutation = useMutation<unknown, Error, UpdateExerciseVariables>({
+    mutationKey: UPDATE_EXERCISE,
+  });
+  // Dernière ligne envoyée par exercice : deux changements rapprochés (note quittée en
+  // choisissant un repos) partent du même affichage, le second ne doit pas effacer le premier.
+  const sent = useRef(new Map<string, Schemas["WorkoutExerciseDetailOut"]>());
+  return {
+    ...mutation,
+    mutate: (...items: Schemas["WorkoutExerciseDetailOut"][]) => {
+      for (const item of items) {
+        sent.current.set(item.id, item);
+        mutation.mutate({ account, item });
+      }
+    },
+    /** Change quelques champs d'un exercice, sur la dernière version envoyée. */
+    patch: (
+      item: Schemas["WorkoutExerciseDetailOut"],
+      change: Partial<Schemas["WorkoutExerciseDetailOut"]>,
+    ) => {
+      const latest = { ...(sent.current.get(item.id) ?? item), sets: item.sets, ...change };
+      sent.current.set(item.id, latest);
+      mutation.mutate({ account, item: latest });
+    },
+  };
+}
+
+/** Retire un exercice et ses séries de la séance, en file. */
+export function useRemoveExercise() {
+  const account = useAccount();
+  const mutation = useMutation<unknown, Error, RemoveExerciseVariables>({
+    mutationKey: REMOVE_EXERCISE,
+  });
+  return {
+    ...mutation,
+    mutate: (item: Schemas["WorkoutExerciseDetailOut"]) => {
+      mutation.mutate({ account, workoutId: item.workout_id, itemId: item.id });
     },
   };
 }

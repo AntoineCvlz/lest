@@ -3,7 +3,17 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isWrite, pendingWrites, QUEUED_KEY } from "@/features/offline/queue";
 import type { Schemas } from "@/shared/api/client";
 
-import { ADD_EXERCISE, applyAddExercise, type AddExerciseVariables } from "./pending-workouts";
+import {
+  ADD_EXERCISE,
+  applyAddExercise,
+  applyRemoveExercise,
+  applyUpdateExercise,
+  REMOVE_EXERCISE,
+  UPDATE_EXERCISE,
+  type AddExerciseVariables,
+  type RemoveExerciseVariables,
+  type UpdateExerciseVariables,
+} from "./pending-workouts";
 import type { NewSet } from "./use-sets";
 
 type WorkoutDetail = Schemas["WorkoutDetailOut"];
@@ -86,6 +96,12 @@ export function withPendingSets(queryClient: QueryClient, workout: WorkoutDetail
   return pendingWrites(queryClient).reduce((shown, { key, variables }) => {
     if (isWrite(key, ADD_EXERCISE)) {
       return applyAddExercise(shown, variables as AddExerciseVariables);
+    }
+    if (isWrite(key, UPDATE_EXERCISE)) {
+      return applyUpdateExercise(shown, variables as UpdateExerciseVariables);
+    }
+    if (isWrite(key, REMOVE_EXERCISE)) {
+      return applyRemoveExercise(shown, variables as RemoveExerciseVariables);
     }
     if (isWrite(key, SAVE_SET)) {
       const save = variables as SaveSetVariables;

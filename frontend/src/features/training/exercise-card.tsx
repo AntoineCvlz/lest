@@ -10,6 +10,7 @@ import { Button } from "@/shared/ui/button";
 import { ChoiceGroup } from "@/shared/ui/choice-group";
 
 import { ExerciseImage } from "./exercise-image";
+import { type ExerciseActions, ExerciseMenu } from "./exercise-menu";
 import { RECORD_LABELS, recordValueText, setText } from "./format";
 import {
   type Column,
@@ -23,7 +24,7 @@ import {
   parseDuration,
 } from "./set-columns";
 import { initialMeasures, plannedMeasures } from "./set-defaults";
-import type { RestTimer } from "./use-rest-timer";
+import { DEFAULT_REST_SECONDS, type RestTimer } from "./use-rest-timer";
 import { nextSet, useDeleteSet, useLastSets, useSaveSet } from "./use-sets";
 
 type SetOut = Schemas["SetOut"];
@@ -277,12 +278,18 @@ export function ExerciseCard({
   system,
   timer,
   onAnnounce,
+  defaultRest,
+  actions,
 }: {
   workoutId: string;
   item: Item;
   system: UnitSystem;
   timer: RestTimer;
   onAnnounce: (message: string) => void;
+  /** Repos du profil, quand l'exercice n'a pas le sien. */
+  defaultRest?: number;
+  /** Options de l'exercice (absentes : carte en lecture de séries seulement). */
+  actions?: ExerciseActions;
 }) {
   const lastSets = useLastSets(item.exercise_id, workoutId);
   const save = useSaveSet(workoutId);
@@ -346,7 +353,7 @@ export function ExerciseCard({
       onAnnounce(`Série ${String(number)} gardée sur cet appareil, envoi au retour du réseau.`);
     }
     // Le repos commence à la validation, sans attendre la réponse de l'API.
-    if (!done) timer.start();
+    if (!done) timer.start(item.rest_seconds ?? defaultRest);
   }
 
   function uncheck(number: number, done: SetOut) {
@@ -365,15 +372,28 @@ export function ExerciseCard({
       aria-labelledby={headingId}
       className="bg-surface flex flex-col gap-3 rounded-[14px] p-3"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <ExerciseImage image={item.exercise_image} category={item.exercise_category} size="thumb" />
-        <h2
-          id={headingId}
-          lang={item.exercise_name_language}
-          className="min-w-0 text-[19px] leading-tight font-bold"
-        >
-          {item.exercise_name}
-        </h2>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h2
+            id={headingId}
+            lang={item.exercise_name_language}
+            className="text-[19px] leading-tight font-bold"
+          >
+            {item.exercise_name}
+          </h2>
+          {item.superset !== null && (
+            <p className="text-accent-ink text-sm font-semibold">{`Superset ${String(item.superset)}`}</p>
+          )}
+        </div>
+        {actions && (
+          <ExerciseMenu
+            item={item}
+            defaultRest={defaultRest ?? DEFAULT_REST_SECONDS}
+            actions={actions}
+            onAnnounce={onAnnounce}
+          />
+        )}
       </div>
       {item.note && <p className="text-ink-muted text-sm whitespace-pre-line">{item.note}</p>}
       {suggestion?.reason && sets.length === 0 && (
