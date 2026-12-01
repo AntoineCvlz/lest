@@ -1,4 +1,7 @@
+import os
+from concurrent.futures import ProcessPoolExecutor
 from datetime import timedelta
+from multiprocessing import get_context
 
 import pytest
 from celery.schedules import crontab
@@ -8,6 +11,7 @@ from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 from common.tasks import clear_expired_sessions, ping
+from common.tests.fresh_worker import registered_tasks
 
 
 def test_ping_task_runs_through_celery() -> None:
@@ -34,3 +38,14 @@ def test_expired_sessions_are_cleared_daily() -> None:
 
     assert entry["task"] == clear_expired_sessions.name
     assert entry["schedule"] == crontab(hour=4, minute=0)
+
+
+def test_every_scheduled_task_is_known_to_a_fresh_worker() -> None:
+    # Interpréteur neuf (`spawn`) : dans pytest, les modules déjà importés par d'autres tests
+    # masqueraient une app oubliée par la découverte des tâches.
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.test")
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
+        registered = set(pool.submit(registered_tasks).result(timeout=60))
+
+    scheduled = {entry["task"] for entry in settings.CELERY_BEAT_SCHEDULE.values()}
+    assert scheduled - registered == set()
