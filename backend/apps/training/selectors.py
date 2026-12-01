@@ -16,7 +16,7 @@ from django.db.models import (
     Sum,
     Value,
 )
-from django.db.models.functions import Coalesce, TruncWeek
+from django.db.models.functions import Coalesce, TruncDate, TruncWeek
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -497,4 +497,146 @@ def weekly_training(
             MuscleWeek(week=w, muscle=m, sets=n, volume_kg=v)
             for (w, m), (n, v) in sorted(volume.items())
         ],
+    )
+
+
+TOP_EXERCISES = 5
+
+
+@dataclass(frozen=True)
+class StatsWeek:
+    """Une semaine (lundi, heure locale) : séances terminées, durée, et séries de travail
+    (nombre, répétitions, volume des exercices à charge)."""
+
+    week: date
+    workouts: int
+    duration_s: int
+    sets: int
+    reps: int
+    volume_kg: Decimal
+
+
+@dataclass(frozen=True)
+class MuscleSets:
+    muscle: str
+    sets: int
+
+
+@dataclass(frozen=True)
+class ExerciseSets:
+    exercise: Exercise
+    sets: int
+    workouts: int
+
+
+@dataclass(frozen=True)
+class TrainingStats:
+    weeks: list[StatsWeek]
+    days: list[date]
+    muscles: list[MuscleSets]
+    exercises: list[ExerciseSets]
+    records: int
+
+
+def training_stats(*, owner: User, start: date, end: date) -> TrainingStats:
+    """Statistiques du profil (écrans de Hevy) sur les séances terminées de `owner` commencées
+    du `start` au `end` (heure locale) : semaines, jours entraînés (calendrier), séries de
+    travail par muscle principal, exercices les plus faits, records battus. Agrégé en base :
+    nombre de requêtes constant, quelle que soit la période (366 jours au plus)."""
+    since, until = _local_bounds(start, end)
+    zone = timezone.get_current_timezone()
+    finished = Workout.objects.filter(
+        owner=owner, ended_at__isnull=False, started_at__gte=since, started_at__lt=until
+    )
+    workout_rows = (
+        finished.annotate(week=TruncWeek("started_at", tzinfo=zone))
+        .values("week")
+        .annotate(
+            count=Count("id"),
+            duration=Sum(
+                ExpressionWrapper(F("ended_at") - F("started_at"), output_field=DurationField())
+            ),
+        )
+    )
+    working = Set.objects.filter(workout_exercise__workout__in=finished, set_type__in=WORKING_TYPES)
+    set_rows = (
+        working.annotate(week=TruncWeek("workout_exercise__workout__started_at", tzinfo=zone))
+        .values("week")
+        .annotate(
+            set_count=Count("id"),
+            total_reps=Coalesce(Sum("reps"), Value(0)),
+            total_volume=Coalesce(
+                Sum(
+                    ExpressionWrapper(
+                        F("weight_kg") * F("reps"),
+                        output_field=DecimalField(max_digits=14, decimal_places=2),
+                    ),
+                    filter=Q(workout_exercise__exercise__kind__in=VOLUME_KINDS),
+                ),
+                Value(Decimal(0)),
+                output_field=DecimalField(max_digits=14, decimal_places=2),
+            ),
+        )
+    )
+    empty: tuple[int, int, Decimal] = (0, 0, Decimal(0))
+    per_week: dict[date, tuple[int, int, Decimal]] = {
+        _week(row["week"]): (
+            int(row["set_count"]),
+            int(row["total_reps"]),
+            Decimal(row["total_volume"]),
+        )
+        for row in set_rows
+    }
+    weeks = []
+    for row in workout_rows:
+        week = _week(row["week"])
+        sets, reps, volume = per_week.get(week, empty)
+        weeks.append(
+            StatsWeek(
+                week=week,
+                workouts=int(row["count"]),
+                duration_s=int(row["duration"].total_seconds()),
+                sets=sets,
+                reps=reps,
+                volume_kg=volume,
+            )
+        )
+    days = sorted(
+        set(
+            finished.annotate(day=TruncDate("started_at", tzinfo=zone)).values_list(
+                "day", flat=True
+            )
+        )
+    )
+    muscles = [
+        MuscleSets(muscle=str(row["workout_exercise__exercise__muscles__name"]), sets=row["sets"])
+        for row in working.filter(workout_exercise__exercise__muscles__isnull=False)
+        .values("workout_exercise__exercise__muscles__name")
+        .annotate(sets=Count("id"))
+        .order_by("-sets", "workout_exercise__exercise__muscles__name")
+    ]
+    top = list(
+        working.values("workout_exercise__exercise_id")
+        .annotate(sets=Count("id"), workouts=Count("workout_exercise__workout_id", distinct=True))
+        .order_by("-sets", "workout_exercise__exercise_id")[:TOP_EXERCISES]
+    )
+    found = Exercise.objects.in_bulk([row["workout_exercise__exercise_id"] for row in top])
+    exercises = [
+        ExerciseSets(
+            exercise=found[row["workout_exercise__exercise_id"]],
+            sets=row["sets"],
+            workouts=row["workouts"],
+        )
+        for row in top
+        if row["workout_exercise__exercise_id"] in found
+    ]
+    records = PersonalRecord.objects.filter(
+        owner=owner, set__workout_exercise__workout__in=finished
+    ).count()
+    return TrainingStats(
+        weeks=sorted(weeks, key=lambda one: one.week),
+        days=days,
+        muscles=muscles,
+        exercises=exercises,
+        records=records,
     )

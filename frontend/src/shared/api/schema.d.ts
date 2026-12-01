@@ -301,6 +301,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights/training/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Statistiques d'entraînement */
+        get: operations["apps_insights_api_router_training_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/journal-entries/{entry_id}/": {
         parameters: {
             query?: never;
@@ -953,6 +970,19 @@ export interface components {
             /** History */
             history: components["schemas"]["RecordOut"][];
         };
+        /** ExerciseSetsOut */
+        ExerciseSetsOut: {
+            /** Exercise Id */
+            exercise_id: string;
+            /** Name */
+            name: string;
+            /** Name Language */
+            name_language: string;
+            /** Sets */
+            sets: number;
+            /** Workouts */
+            workouts: number;
+        };
         /** FoodOut */
         FoodOut: {
             /** Brand */
@@ -1062,6 +1092,13 @@ export interface components {
              * @enum {string}
              */
             site: "neck" | "chest" | "waist" | "hips" | "arm" | "thigh" | "calf";
+        };
+        /** MuscleSetsOut */
+        MuscleSetsOut: {
+            /** Muscle */
+            muscle: string;
+            /** Sets */
+            sets: number;
         };
         /** MuscleWeekOut */
         MuscleWeekOut: {
@@ -1541,6 +1578,24 @@ export interface components {
              */
             workout_exercise_id: string;
         };
+        /** StatsWeekOut */
+        StatsWeekOut: {
+            /** Duration S */
+            duration_s: number;
+            /** Reps */
+            reps: number;
+            /** Sets */
+            sets: number;
+            /** Volume Kg */
+            volume_kg: number;
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Workouts */
+            workouts: number;
+        };
         /** TargetsIn */
         TargetsIn: {
             /**
@@ -1613,6 +1668,19 @@ export interface components {
             kcal: number;
             /** Protein */
             protein: number;
+        };
+        /** TrainingStatsOut */
+        TrainingStatsOut: {
+            /** Days */
+            days: string[];
+            /** Exercises */
+            exercises: components["schemas"]["ExerciseSetsOut"][];
+            /** Muscles */
+            muscles: components["schemas"]["MuscleSetsOut"][];
+            /** Records */
+            records: number;
+            /** Weeks */
+            weeks: components["schemas"]["StatsWeekOut"][];
         };
         /**
          * TrainingWeekOut
@@ -2461,6 +2529,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardOut"];
+                };
+            };
+        };
+    };
+    apps_insights_api_router_training_stats: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingStatsOut"];
                 };
             };
         };
