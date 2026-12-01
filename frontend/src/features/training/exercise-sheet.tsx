@@ -11,6 +11,7 @@ import { Button } from "@/shared/ui/button";
 import { Tabs } from "@/shared/ui/tabs";
 
 import { CATEGORY_LABELS } from "./categories";
+import { CustomExerciseManage } from "./custom-exercise-manage";
 import { ExerciseImage } from "./exercise-image";
 import { ExerciseHistory, ExerciseSummary } from "./exercise-progress";
 import { recordValueText } from "./format";
@@ -164,9 +165,14 @@ export function ExerciseSheet({ id }: { id: string }) {
           {sheet.name}
         </h1>
         {!sheet.is_active && (
-          <p className="text-ink-muted">Retiré du catalogue : gardé pour votre historique.</p>
+          <p className="text-ink-muted">
+            {sheet.is_custom
+              ? "Archivé : absent des choix, gardé pour votre historique."
+              : "Retiré du catalogue : gardé pour votre historique."}
+          </p>
         )}
       </div>
+      {sheet.is_custom && <CustomExerciseManage exercise={sheet} />}
       <Tabs
         label={`Fiche de ${sheet.name}`}
         tabs={[
@@ -232,20 +238,23 @@ export function ExerciseSheet({ id }: { id: string }) {
           { id: "records", label: "Records", content: <Records id={id} system={system} /> },
         ]}
       />
-      <p className="text-ink-muted text-sm">
-        {/* Mention exigée par la licence RepDB (ADR 0006), lien compris. */}
-        <a
-          href="https://repdb.co"
-          rel="nofollow noopener noreferrer"
-          className="text-ink font-semibold underline underline-offset-4"
-        >
-          Exercise data by RepDB (repdb.co)
-        </a>
-        .{" "}
-        <Link href="/sources" className="text-ink font-semibold underline underline-offset-4">
-          Sources et licences
-        </Link>
-      </p>
+      {/* Exercice perso : créé par le compte, rien de RepDB à créditer. */}
+      {!sheet.is_custom && (
+        <p className="text-ink-muted text-sm">
+          {/* Mention exigée par la licence RepDB (ADR 0006), lien compris. */}
+          <a
+            href="https://repdb.co"
+            rel="nofollow noopener noreferrer"
+            className="text-ink font-semibold underline underline-offset-4"
+          >
+            Exercise data by RepDB (repdb.co)
+          </a>
+          .{" "}
+          <Link href="/sources" className="text-ink font-semibold underline underline-offset-4">
+            Sources et licences
+          </Link>
+        </p>
+      )}
     </article>
   );
 }
