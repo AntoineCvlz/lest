@@ -71,15 +71,41 @@ jobs:
       - name: Journaux de la stack
         if: failure()
         run: docker compose -f compose.yaml -f compose.e2e.yaml logs --no-color
-      # Artefacts publics et NON masqués (contrairement aux journaux) : aucun test qui saisit un
-      # secret ne doit produire de trace ni de capture (voir `login.spec.ts`).
+      # Artefacts publics et NON masqués (contrairement aux journaux). Aucun test qui saisit un
+      # secret ne produit de trace ni de capture (voir `login.spec.ts`) ; restent les rapports
+      # de contexte (`*.md`) : Playwright y joint un snapshot de la page en échec, valeur des
+      # champs mot de passe comprise, sans option pour le couper (1.65). Ils sont retirés, puis
+      # le mot de passe du compte E2E est cherché partout, archives de trace comprises : s'il
+      # reste, plus rien n'est publié et le job échoue.
+      - name: Résultats sans secret
+        if: always()
+        working-directory: frontend
+        run: |
+          [ -d test-results ] || exit 0
+          # Sans mot de passe connu (stack tombée avant la création du compte), rien à vérifier :
+          # rien n'est publié.
+          if [ -z "$E2E_USER_PASSWORD" ]; then rm -rf test-results; exit 0; fi
+          find test-results -name '*.md' -delete
+          leaked=$(grep -rlF -- "$E2E_USER_PASSWORD" test-results || true)
+          extracted="$RUNNER_TEMP/archive-content"
+          while IFS= read -r -d '' archive; do
+            # Archive illisible : comptée comme une fuite (on ne publie pas ce qu'on n'a pas lu).
+            if ! unzip -p "$archive" > "$extracted" || grep -qF -- "$E2E_USER_PASSWORD" "$extracted"; then
+              leaked="$leaked $archive"
+            fi
+          done < <(find test-results -name '*.zip' -print0)
+          rm -f "$extracted"
+          if [ -n "$leaked" ]; then
+            rm -rf test-results
+            echo "::error::Mot de passe E2E trouvé (ou archive illisible) dans les résultats : rien n'est publié."
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: playwright-report
-          path: |
-            frontend/playwright-report
-            frontend/test-results
+          name: playwright-results
+          path: frontend/test-results
+          if-no-files-found: ignore
           retention-days: 14
       - name: Arrêt de la stack
         if: always()
