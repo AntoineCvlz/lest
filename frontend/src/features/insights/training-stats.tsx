@@ -112,7 +112,7 @@ function Totals({
     ["Durée", hours(totals.durationS)],
     ["Volume", weightText(Math.round(totals.volumeKg), system)],
     ["Séries", String(totals.sets)],
-    ["Records", String(stats.records)],
+    ["Records battus", String(stats.records)],
     ["Semaines d’affilée", String(streak)],
   ];
   return (

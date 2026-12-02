@@ -353,7 +353,10 @@ function MuscleBlock({
         </div>
       ) : (
         <div>
-          <table className="w-full table-fixed text-left text-sm tabular-nums [overflow-wrap:anywhere]">
+          {/* Largeurs fixées (le muscle prend la place, les nombres juste la leur) ; les mots
+              se coupent avec un trait d'union (`hyphens-auto`, `lang="fr"`), un nombre jamais :
+              coupure n'importe où seulement en dernier recours (texte agrandi), sans débordement. */}
+          <table className="w-full table-fixed text-left text-sm tabular-nums break-words hyphens-auto">
             <caption
               id="muscle-table-caption"
               className="text-ink-muted mb-2 text-left text-sm font-semibold"
@@ -363,13 +366,13 @@ function MuscleBlock({
             </caption>
             <thead>
               <tr className="border-line-subtle border-b">
-                <th scope="col" className="py-2 pr-3 font-semibold">
+                <th scope="col" className="w-[34%] py-2 pr-3 font-semibold">
                   Muscle
                 </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
+                <th scope="col" className="w-[20%] py-2 pr-3 font-semibold">
                   Cette semaine
                 </th>
-                <th scope="col" className="py-2 pr-3 font-semibold">
+                <th scope="col" className="w-[24%] py-2 pr-3 font-semibold">
                   8 semaines
                 </th>
                 <th scope="col" className="py-2 font-semibold">
@@ -383,12 +386,21 @@ function MuscleBlock({
                   <th scope="row" className="py-2 pr-3 font-semibold">
                     {row.muscle}
                   </th>
-                  <td className="py-2 pr-3">{formatNumber(row.thisWeek)}</td>
+                  <td className="py-2 pr-3 [overflow-wrap:anywhere]">
+                    {formatNumber(row.thisWeek)}
+                  </td>
                   <td className="py-2 pr-3">
                     <span className="flex items-center gap-2">
-                      <span className="min-w-6">{formatNumber(row.total)}</span>
-                      {/* Barre décorative : la valeur est écrite à côté. */}
-                      <svg aria-hidden="true" viewBox="0 0 100 8" className="h-2 w-16">
+                      <span className="shrink-0 [overflow-wrap:anywhere]">
+                        {formatNumber(row.total)}
+                      </span>
+                      {/* Barre décorative : la valeur est écrite à côté ; elle rétrécit, pas elle. */}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 100 8"
+                        preserveAspectRatio="none"
+                        className="h-2 w-16 min-w-0 shrink"
+                      >
                         <rect
                           x="0"
                           y="0"
@@ -399,7 +411,7 @@ function MuscleBlock({
                       </svg>
                     </span>
                   </td>
-                  <td className="py-2">
+                  <td className="py-2 [overflow-wrap:anywhere]">
                     {row.volume === 0
                       ? NONE
                       : `${formatNumber(Math.round(kilogramsToDisplay(row.volume, system)))}${NBSP}${unit}`}
