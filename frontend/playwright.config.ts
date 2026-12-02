@@ -13,7 +13,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // En CI, pas de rapport HTML : les titres de ses étapes donnent les valeurs saisies
+  // (`Fill "<mot de passe>"`) et les artefacts sont publics. Voir l'étape « Résultats sans
+  // secret » de `e2e.yml`.
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL,
     locale: "fr-FR",
