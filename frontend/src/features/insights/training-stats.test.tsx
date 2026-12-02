@@ -52,7 +52,7 @@ describe("TrainingStats", () => {
     const totals = await screen.findByText("Semaines d’affilée");
     expect(totals.nextElementSibling).toHaveTextContent("1");
     expect(screen.getByText("Séances").nextElementSibling).toHaveTextContent("2");
-    expect(screen.getByText("Records").nextElementSibling).toHaveTextContent("3");
+    expect(screen.getByText("Records battus").nextElementSibling).toHaveTextContent("3");
     expect(screen.getByText("Cette semaine : 2 h 00")).toBeVisible();
     expect(screen.getByText(/^.+ : 1 jour entraîné$/)).toBeVisible();
     expect(screen.getByText(/, séance faite$/)).toBeInTheDocument();
